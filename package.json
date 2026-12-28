@@ -1,0 +1,40 @@
+{
+  "name": "lateron-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "i18n:compile": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide",
+    "dev": "vite",
+    "build": "vite build && tsc --noEmit",
+    "test": "bun run i18n:compile && bun test",
+    "preview": "vite preview --host 127.0.0.1",
+    "check:static": "bun scripts/check-static.ts",
+    "format": "prettier --write src tests vite.config.ts project.inlang/paraglide.config.ts",
+    "typecheck": "bun run i18n:compile && tsc --noEmit"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-start": "^1.170.1",
+    "dompurify": "^3.5.1",
+    "hls.js": "^1.7.5",
+    "lucide-react": "^1.93.0",
+    "marked": "^18.4.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@inlang/paraglide-js": "^3.5.1",
+    "@inlang/plugin-message-format": "^4.6.4",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}

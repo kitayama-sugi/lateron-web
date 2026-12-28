@@ -1,0 +1,32 @@
+@import "tailwindcss" source("./");
+
+/* Preserve the cascade: shared and responsive overrides depend on import order. */
+@import "./styles/base.css";
+
+@import "./styles/library/sidebar.css";
+@import "./styles/library/header.css";
+@import "./styles/library/articles.css";
+@import "./styles/library/states.css";
+
+@import "./styles/reader/toolbar.css";
+@import "./styles/reader/content.css";
+@import "./styles/reader/media.css";
+@import "./styles/reader/panel.css";
+@import "./styles/reader/selection.css";
+
+@import "./styles/reader/ai-workspace.css";
+@import "./styles/reader/ai-messages.css";
+@import "./styles/library/ai-preferences.css";
+@import "./styles/reader/ai-responsive.css";
+
+@import "./styles/library/dialogs.css";
+@import "./styles/library/responsive.css";
+
+@import "./styles/navigation.css";
+
+@import "./styles/buttons.css";
+@import "./styles/auth.css";
+@import "./styles/account.css";
+
+@import "./styles/responsive.css";
+@import "./styles/overrides.css";

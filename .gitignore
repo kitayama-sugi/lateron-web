@@ -1,0 +1,11 @@
+node_modules/
+src/paraglide/
+dist/
+.tanstack/
+.env*
+!.env.example
+*.tsbuildinfo
+project.inlang/cache/
+project.inlang/.lix/
+project.inlang/.meta.json
+

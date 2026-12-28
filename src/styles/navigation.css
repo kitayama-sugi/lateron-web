@@ -1,0 +1,216 @@
+/* ==========================================================================
+   Shared Layout & Navigation
+   ========================================================================== */
+
+.auth-shell,
+.account-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  overflow-x: clip;
+}
+
+.nav-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid var(--line);
+  background: var(--nav-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.nav-inner {
+  max-width: 1120px;
+  height: 64px;
+  margin: 0 auto;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.nav-inner-wide {
+  max-width: 1120px;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--ink);
+}
+
+.brand-mark .brand-logo {
+  display: block;
+  height: 44px;
+  width: auto;
+  margin-left: -4px;
+  object-fit: contain;
+}
+
+.brand-mark .brand-logo-dark {
+  display: none;
+}
+
+:root[data-theme="dark"] .brand-mark .brand-logo-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .brand-mark .brand-logo-dark {
+  display: block;
+}
+
+.brand-mark-sm .brand-logo {
+  height: 36px;
+  margin-left: -3px;
+}
+
+.nav-utilities,
+.nav-controls,
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.nav-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+  flex-shrink: 0;
+}
+
+.theme-toggle {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition:
+    color 0.16s ease,
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.theme-toggle:hover {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.lang-switcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.lang-toggle {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  transition:
+    color 0.16s ease,
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.lang-toggle:hover,
+.lang-toggle[aria-expanded="true"] {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.lang-toggle-code {
+  line-height: 1;
+}
+
+.lang-toggle-chevron {
+  opacity: 0.72;
+  transition: transform 0.16s ease;
+}
+
+.lang-toggle-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 132px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: var(--shadow-menu);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lang-menu-up {
+  top: auto;
+  bottom: calc(100% + 8px);
+  right: 0;
+}
+
+.lang-switcher-up .lang-toggle-chevron {
+  transform: rotate(180deg);
+}
+
+.lang-switcher-up .lang-toggle-chevron.is-open {
+  transform: rotate(0deg);
+}
+
+.lang-menu-item {
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition:
+    color 0.14s ease,
+    background-color 0.14s ease;
+}
+
+.lang-menu-item:hover {
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.lang-menu-item.is-active {
+  color: var(--ink);
+  background: var(--surface-alt);
+}
+
+.lang-menu-label {
+  white-space: nowrap;
+}
