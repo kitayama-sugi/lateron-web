@@ -46,7 +46,7 @@ bun scripts/check-library.ts
 
 反向代理由 `../lateron-server/deploy/Caddyfile` 管理，重装服务器时必须核对实际配置而不是依赖旧机器状态：
 
-- 本轮重部署先用测试域名 `app.whispera.ink`、`whispera.ink`、`api.whispera.ink`；正式域名 `lateron.app` 系列待上线时再配套切换。官网构建的 `WEBSITE_APP_ORIGIN`、本应用的 `VITE_WEBSITE_ORIGIN`、Better Auth trusted origins 和插件授权页须属于同一环境。开发代理的 Origin 改写不应用到生产。
+- 本轮重部署先用测试域名 `read.whispera.ink`、`whispera.ink`、`api.whispera.ink`；正式域名 `lateron.app` 系列待上线时再配套切换。官网构建的 `WEBSITE_APP_ORIGIN`、本应用的 `VITE_WEBSITE_ORIGIN`、Better Auth trusted origins 和插件授权页须属于同一环境。开发代理的 Origin 改写不应用到生产。
 - `/api`、`/api/*` 先进入 API 处理器，原样保留路径、Authorization、sync headers 和 `set-auth-token` 响应头；API 错误绝不能回退成 HTML。SSE 禁止缓存/缓冲，允许长连接和重连。
 - 静态路由优先查找 `{path}/index.html`，然后查找真实文件。SPA 回退（如启用）仅处理浏览器页面导航，排除 `/api/*`、`/assets/*` 和 `/images/*`；丢失的 JS/CSS 必须返回 404 而非 HTML。已有全部公开路由均预渲染，无需依赖兜底首页才能刷新登录或授权页。
 - HTML 使用 `Cache-Control: no-cache` 每次重验证；哈希 `/assets/*` 可用 `public, max-age=31536000, immutable`，不要给固定文件名的图片/HTML 长期 immutable。HTML 仅为无私人数据的静态壳；账号和同步 API 仍 no-store。网页版设置 `Referrer-Policy: no-referrer`、`X-Robots-Tag: noindex, nofollow`、`X-Content-Type-Options: nosniff`。
