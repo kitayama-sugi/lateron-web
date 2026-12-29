@@ -219,6 +219,8 @@ test("页面静态配置保持隐私、显式决定和本地化静态发布", as
   expect(ui).toContain("getSessionToken() === token");
   expect(ui).toContain("controller.current?.abort()");
   expect(ui).not.toContain("postMessage");
+  expect(ui).not.toContain("AuthShell");
+  expect(ui).not.toContain("nav-bar");
   expect(vite).toContain("pages: PRERENDER_PAGES");
   const { PRERENDER_PAGES } = await import("../scripts/static-routes");
   for (const path of [

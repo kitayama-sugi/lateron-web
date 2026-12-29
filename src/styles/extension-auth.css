@@ -1,0 +1,451 @@
+/* ==========================================================================
+   Full-Screen Browser Extension Authorization (/extension-authorize)
+   ========================================================================== */
+
+.ext-auth-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  overflow-x: clip;
+  background: var(--surface);
+}
+
+.ext-auth-stage {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px 24px;
+}
+
+@keyframes ext-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ext-auth-card {
+  width: 100%;
+  max-width: 444px;
+  padding: 36px 32px 32px;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow:
+    0 1px 2px rgba(24, 24, 23, 0.04),
+    0 24px 56px -28px rgba(24, 24, 23, 0.14);
+  animation: ext-card-enter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+:root[data-theme="dark"] .ext-auth-card {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 1px 2px rgba(0, 0, 0, 0.45),
+    0 28px 64px -28px rgba(0, 0, 0, 0.82);
+}
+
+/* Connection bridge */
+.ext-bridge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 26px;
+}
+
+.ext-bridge-node {
+  width: 52px;
+  height: 52px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.ext-bridge-brand {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow-auth-icon);
+}
+
+.ext-bridge-brand img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.ext-bridge-client {
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.ext-bridge.is-approved .ext-bridge-client {
+  border-color: color-mix(in srgb, var(--success-dot) 42%, var(--line));
+  background: var(--success-bg);
+  color: var(--success-ink);
+}
+
+.ext-bridge.is-denied .ext-bridge-client,
+.ext-bridge.is-error .ext-bridge-client {
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+.ext-bridge-track {
+  width: 108px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ext-bridge-rail {
+  flex: 1;
+  height: 1px;
+  background-image: linear-gradient(
+    90deg,
+    var(--line-strong) 55%,
+    transparent 55%
+  );
+  background-size: 7px 1px;
+  background-repeat: repeat-x;
+  transition: opacity 0.2s ease;
+}
+
+@keyframes ext-rail-flow {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 14px 0;
+  }
+}
+
+.ext-bridge.is-loading .ext-bridge-rail {
+  animation: ext-rail-flow 0.9s linear infinite;
+}
+
+.ext-bridge.is-approved .ext-bridge-rail {
+  height: 1.5px;
+  background-image: none;
+  background-color: var(--success-dot);
+  opacity: 0.65;
+}
+
+.ext-bridge.is-denied .ext-bridge-rail,
+.ext-bridge.is-error .ext-bridge-rail {
+  opacity: 0.5;
+}
+
+.ext-bridge-badge {
+  width: 28px;
+  height: 28px;
+  margin: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--ink-secondary);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.ext-bridge.is-auth .ext-bridge-badge {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.ext-bridge.is-approved .ext-bridge-badge {
+  border-color: color-mix(in srgb, var(--success-dot) 45%, transparent);
+  background: var(--success-bg);
+  color: var(--success-ink);
+}
+
+.ext-bridge.is-denied .ext-bridge-badge,
+.ext-bridge.is-error .ext-bridge-badge {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* Header copy */
+.ext-auth-head {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.ext-auth-head h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.ext-auth-head p {
+  margin: 8px auto 0;
+  max-width: 344px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+  text-wrap: balance;
+}
+
+/* Body & structured request details */
+.ext-auth-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ext-details {
+  margin: 0;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.ext-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 16px;
+}
+
+.ext-detail-row + .ext-detail-row {
+  border-top: 1px solid var(--line);
+}
+
+.ext-detail-label {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ext-detail-label svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.ext-detail-value {
+  margin: 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  text-align: right;
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.ext-detail-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.ext-countdown-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.ext-countdown-pill.is-urgent,
+.ext-countdown-pill.is-expired {
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* Status & alert callouts */
+.ext-callout {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  line-height: 1.58;
+}
+
+.ext-callout svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ext-callout-danger {
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* Actions */
+.ext-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.ext-btn-full {
+  width: 100%;
+  justify-content: center;
+  height: 46px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.ext-btn-full:disabled:hover {
+  transform: none;
+}
+
+.ext-btn-refuse {
+  height: 44px;
+  background: transparent;
+  color: var(--ink-secondary);
+}
+
+.ext-btn-refuse:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line-hover);
+}
+
+.ext-security-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* Loading skeleton */
+.ext-loading-status {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 0 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.ext-skeleton-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 15px 16px;
+}
+
+.ext-skeleton-row + .ext-skeleton-row {
+  border-top: 1px solid var(--line);
+}
+
+/* Quiet bottom utility dock (no top navigation bar) */
+.ext-auth-dock {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 6px 20px;
+  opacity: 0.72;
+  transition: opacity 0.16s ease;
+}
+
+.ext-auth-dock:hover,
+.ext-auth-dock:focus-within {
+  opacity: 1;
+}
+
+.ext-auth-dock .lang-menu-up {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+
+@media (max-width: 520px) {
+  .ext-auth-stage {
+    padding: 24px 14px 16px;
+  }
+
+  .ext-auth-card {
+    padding: 28px 20px 24px;
+    border-radius: 18px;
+  }
+
+  .ext-bridge-track {
+    width: 88px;
+  }
+
+  .ext-detail-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 12px 14px;
+  }
+
+  .ext-detail-label {
+    font-size: 12px;
+  }
+
+  .ext-detail-value {
+    justify-content: flex-start;
+    text-align: left;
+  }
+}
