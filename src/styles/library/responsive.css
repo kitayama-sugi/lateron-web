@@ -6,6 +6,21 @@
   }
 }
 
+@media (min-width: 1025px) and (max-width: 1199px) {
+  .library-sidebar:not(.is-collapsed) {
+    width: 216px;
+    flex-basis: 216px;
+  }
+  .library-content-wrap,
+  .library-header {
+    padding-inline: 20px;
+  }
+  .library-masonry,
+  .library-masonry-col {
+    gap: 14px;
+  }
+}
+
 @media (max-width: 1024px) {
   .library-mobile-backdrop {
     display: block;

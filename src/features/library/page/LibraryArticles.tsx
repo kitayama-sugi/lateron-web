@@ -54,7 +54,8 @@ function useMasonryColumnCount(
           (parseFloat(style.paddingRight) || 0);
         width = Math.max(0, element.clientWidth - padX);
       }
-      const next = computeMasonryColumnCount(width);
+      const desktop = window.matchMedia("(min-width: 1025px)").matches;
+      const next = computeMasonryColumnCount(width, desktop);
       setColumns((current) => (current === next ? current : next));
     };
 

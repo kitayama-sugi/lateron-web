@@ -14,6 +14,11 @@
 }
 
 /* Sidebar */
+:root:not([data-theme="dark"]) .library-sidebar,
+:root:not([data-theme="dark"]) .library-sidebar-foot {
+  background-color: var(--surface-alt);
+}
+
 .library-sidebar {
   position: sticky;
   top: 0;

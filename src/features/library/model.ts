@@ -1184,11 +1184,11 @@ export function distributeMasonryColumns<T>(
 
 export function computeMasonryColumnCount(
   containerWidth: number,
-  minColumnWidth = 285,
-  gap = 20,
-  maxColumns = 6,
+  desktop = false,
 ): number {
   if (!Number.isFinite(containerWidth) || containerWidth <= 0) return 2;
-  const computed = Math.floor((containerWidth + gap) / (minColumnWidth + gap));
-  return Math.max(2, Math.min(maxColumns, computed));
+  const gap = 20;
+  const targetWidth = desktop ? 260 : 285;
+  const computed = Math.floor((containerWidth + gap) / (targetWidth + gap));
+  return Math.max(desktop ? 4 : 2, Math.min(6, computed));
 }

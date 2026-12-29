@@ -406,6 +406,9 @@ describe("word count & masonry distribution", () => {
     expect(computeMasonryColumnCount(360)).toBe(2);
     expect(computeMasonryColumnCount(640)).toBe(2);
     expect(computeMasonryColumnCount(960)).toBe(3);
+    expect(computeMasonryColumnCount(956, true)).toBe(4); // 1280px with sidebar
+    expect(computeMasonryColumnCount(1042, true)).toBe(4); // 1366px with sidebar
+    expect(computeMasonryColumnCount(1116, true)).toBe(4); // 1440px with sidebar
     expect(computeMasonryColumnCount(1280)).toBe(4);
     expect(computeMasonryColumnCount(1600)).toBe(5);
     expect(computeMasonryColumnCount(3000)).toBe(6);

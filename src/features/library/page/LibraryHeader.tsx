@@ -1,6 +1,7 @@
 import {
   ArrowUpDown,
   Check,
+  ChevronDown,
   Columns2,
   Folder,
   Hash,
@@ -11,7 +12,6 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { LibrarySort } from "../model";
 import * as m from "../../../paraglide/messages.js";
 import type { LibraryFilters } from "./useLibraryFilters";
 import { useDismissibleMenu } from "./useDismissibleMenu";
@@ -76,6 +76,14 @@ export function LibraryHeader({
     headingTitle,
     hasActiveFilters,
   } = filters;
+  const [sortOpen, setSortOpen] = useDismissibleMenu(".library-sort-wrap", false);
+  const sortTrigger = useRef<HTMLButtonElement>(null);
+  const sortOptions = [
+    { id: "newest", label: m.library_sort_newest() },
+    { id: "oldest", label: m.library_sort_oldest() },
+    { id: "title", label: m.library_sort_title() },
+  ] as const;
+  const sortLabel = sortOptions.find(option => option.id === sort)?.label;
   return (
     <>
       <header className="library-header">
@@ -134,20 +142,72 @@ export function LibraryHeader({
             )}
           </label>
 
-          <div className="library-sort-wrap">
-            <ArrowUpDown size={13} aria-hidden="true" />
-            <select
-              className="library-sort"
-              value={sort}
-              onChange={(event) =>
-                updateSort(event.target.value as LibrarySort)
+          <div
+            className="library-sort-wrap"
+            onBlur={event => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setSortOpen(false);
+            }}
+            onKeyDown={event => {
+              if (event.key === "Escape" && sortOpen) {
+                setSortOpen(false);
+                sortTrigger.current?.focus();
               }
-              aria-label={m.library_sort()}
+            }}
+          >
+            <button
+              type="button"
+              ref={sortTrigger}
+              className="library-sort"
+              aria-label={`${m.library_sort()} · ${sortLabel}`}
+              aria-haspopup="menu"
+              aria-expanded={sortOpen}
+              onClick={() => setSortOpen(open => !open)}
+              onKeyDown={event => {
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  event.preventDefault();
+                  setSortOpen(true);
+                }
+              }}
             >
-              <option value="newest">{m.library_sort_newest()}</option>
-              <option value="oldest">{m.library_sort_oldest()}</option>
-              <option value="title">{m.library_sort_title()}</option>
-            </select>
+              <ArrowUpDown size={15} aria-hidden="true" />
+              {sortLabel}
+              <ChevronDown size={13} aria-hidden="true" />
+            </button>
+            {sortOpen && (
+              <div
+                className="library-filter-popover library-sort-menu"
+                role="menu"
+                aria-label={m.library_sort()}
+                onKeyDown={event => {
+                  const items = Array.from(event.currentTarget.querySelectorAll("button"));
+                  const index = items.indexOf(document.activeElement as HTMLButtonElement);
+                  const next = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 }[event.key];
+                  if (next === undefined) return;
+                  event.preventDefault();
+                  items[(next + items.length) % items.length]?.focus();
+                }}
+              >
+                {sortOptions.map(option => (
+                  <button
+                    type="button"
+                    key={option.id}
+                    role="menuitemradio"
+                    aria-checked={sort === option.id}
+                    className={`library-popover-option ${sort === option.id ? "is-selected" : ""}`}
+                    autoFocus={sort === option.id}
+                    tabIndex={-1}
+                    onClick={() => {
+                      updateSort(option.id);
+                      setSortOpen(false);
+                      sortTrigger.current?.focus();
+                    }}
+                  >
+                    {option.label}
+                    {sort === option.id && <Check size={15} aria-hidden="true" />}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div
@@ -260,13 +320,7 @@ export function LibraryHeader({
                     {m.library_sort()}
                   </span>
                   <div className="library-popover-list">
-                    {(
-                      [
-                        { id: "newest", label: m.library_sort_newest() },
-                        { id: "oldest", label: m.library_sort_oldest() },
-                        { id: "title", label: m.library_sort_title() },
-                      ] as const
-                    ).map((option) => (
+                    {sortOptions.map((option) => (
                       <button
                         key={option.id}
                         type="button"
