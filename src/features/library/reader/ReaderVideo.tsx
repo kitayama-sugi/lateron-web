@@ -39,6 +39,11 @@ interface ReaderVideoProps {
   embed?: ReaderEmbedSource;
   canonicalUrl: string;
   caption?: string;
+  initialPosition?: number;
+  onPositionChange?: (position: number) => void;
+  preloadEpisode?: boolean;
+  onPlaybackReady?: () => void;
+  onPlaybackFailure?: () => void;
 }
 
 function prefersReducedMotion(): boolean {
@@ -84,6 +89,11 @@ export function ReaderVideo({
   embed,
   canonicalUrl,
   caption,
+  initialPosition = 0,
+  onPositionChange,
+  preloadEpisode = false,
+  onPlaybackReady,
+  onPlaybackFailure,
 }: ReaderVideoProps) {
   const isAnimation = Boolean(media && isReaderVideoAnimation(media));
   const initialAspect = media ? resolveAspectRatio(media, 16 / 9) : 16 / 9;
@@ -112,12 +122,14 @@ export function ReaderVideo({
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [animationPlaying, setAnimationPlaying] = useState(false);
   const [videoMuted, setVideoMuted] = useState(true);
-  const resumeAt = useRef(0);
+  const resumeAt = useRef(initialPosition);
   const [subtitleId, setSubtitleId] = useState("");
   const [playbackNotice, setPlaybackNotice] = useState("");
   const fallback = useRef(new ReaderVideoFallback());
   const sourceIndexRef = useRef(sourceIndex);
   const sourcesRef = useRef(availableSources);
+  const onPlaybackReadyRef = useRef(onPlaybackReady);
+  onPlaybackReadyRef.current = onPlaybackReady;
   sourceIndexRef.current = sourceIndex;
   sourcesRef.current = availableSources;
   const formats = useMemo(
@@ -157,7 +169,7 @@ export function ReaderVideo({
 
   // Reset state if media / sources identity changes (e.g. article switched).
   useEffect(() => {
-    resumeAt.current = 0;
+    resumeAt.current = initialPosition;
     fallback.current.reset();
     setPlaybackNotice("");
     setSubtitleId("");
@@ -170,7 +182,14 @@ export function ReaderVideo({
     setAnimationPlaying(false);
     userPausedRef.current = false;
     programmaticPauseRef.current = false;
-  }, [sourceKey, initialAspect, isAnimation]);
+  }, [sourceKey, initialAspect, isAnimation, initialPosition]);
+
+  useEffect(() => {
+    if (preloadEpisode && hasDirect) setMode("direct");
+  }, [preloadEpisode, hasDirect, sourceKey]);
+  useEffect(() => {
+    if (mode === "error") onPlaybackFailure?.();
+  }, [mode, onPlaybackFailure]);
 
 
   const handleSourceError = useCallback((expected: ReaderVideoSource, kind: "video" | "audio") => {
@@ -198,6 +217,7 @@ export function ReaderVideo({
     if (video && video.readyState >= 2 && !video.error &&
       (!expected.audio || (audio && audio.readyState >= 2 && !audio.error && !audio.paused))) {
       fallback.current.ready(current);
+      if (!video.paused) onPlaybackReadyRef.current?.();
     }
   }, []);
 
@@ -309,10 +329,12 @@ export function ReaderVideo({
     audio.volume = video.volume;
 
     const syncPlay = () => {
-      if (audio.readyState === 0) return;
-      audio.currentTime = video.currentTime;
+      if (audio.readyState === 0 || video.paused) return;
+      if (audio.paused || Math.abs(audio.currentTime - video.currentTime) > 0.35) {
+        audio.currentTime = video.currentTime;
+      }
       audio.playbackRate = video.playbackRate;
-      void audio.play().catch(() => {});
+      if (audio.paused) void audio.play().catch(() => {});
     };
     const syncPause = () => {
       audio.pause();
@@ -337,7 +359,6 @@ export function ReaderVideo({
       }
     };
     const onAudioReady = () => {
-      audio.currentTime = video.currentTime;
       if (!video.paused) syncPlay();
     };
     const onAudioPlaying = () => markSourceReady(activeSource!);
@@ -392,7 +413,7 @@ export function ReaderVideo({
 
   // Auto-play when scrolled into view and pause when scrolled out or hidden.
   useEffect(() => {
-    if (!hasDirect) return;
+    if (!hasDirect || preloadEpisode) return;
     const container = containerRef.current;
     if (!container) return;
 
@@ -468,7 +489,7 @@ export function ReaderVideo({
       observer?.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [hasDirect, isAnimation, mode]);
+  }, [hasDirect, isAnimation, mode, preloadEpisode]);
 
   const startPlayback = () => {
     userPausedRef.current = false;
@@ -522,7 +543,10 @@ export function ReaderVideo({
       if (video.videoWidth && video.videoHeight)
         setAspectRatio(Math.min(2.6, Math.max(0.45, video.videoWidth / video.videoHeight)));
     };
-    const onReady = () => markSourceReady(activeSource!);
+    const onReady = () => {
+      markSourceReady(activeSource!);
+      if (video.readyState >= 2 && !video.error) onPositionChange?.(video.currentTime);
+    };
     const onError = () => handleSourceError(activeSource!, "video");
     video.addEventListener("play", onPlay);
     video.addEventListener("pause", onPause);
@@ -531,6 +555,7 @@ export function ReaderVideo({
     video.addEventListener("error", onError);
     video.addEventListener("playing", onReady);
     video.addEventListener("timeupdate", onReady);
+    video.addEventListener("seeked", onReady);
     return () => {
       video.removeEventListener("play", onPlay);
       video.removeEventListener("pause", onPause);
@@ -539,8 +564,9 @@ export function ReaderVideo({
       video.removeEventListener("error", onError);
       video.removeEventListener("playing", onReady);
       video.removeEventListener("timeupdate", onReady);
+      video.removeEventListener("seeked", onReady);
     };
-  }, [mode, isAnimation, activeSource, handleSourceError, markSourceReady]);
+  }, [mode, isAnimation, activeSource, handleSourceError, markSourceReady, onPositionChange]);
 
   const toggleAnimationPlay = () => {
     const video = videoRef.current;

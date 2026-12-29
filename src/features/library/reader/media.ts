@@ -1,4 +1,5 @@
 import { readReaderSubtitles, withoutSavedTranscript, type ReaderSubtitle } from "./subtitles";
+import { readReaderPlaylist, type ReaderPlaylist } from "./episodes";
 
 export type ReaderMediaKind =
   | "image"
@@ -69,6 +70,7 @@ export interface ReaderEmbedSource {
 }
 
 export interface ReaderMediaIndex {
+  playlist?: ReaderPlaylist;
   displayMarkdown(markdown: string): string;
   platformId?: string;
   articleKind?: string;
@@ -690,6 +692,7 @@ export function createReaderMediaIndex(
   const resources = publicResult ? publicResources(rawMedia, baseUrl, singlePlatformVideo) : rawMedia
     .map((item) => parseResource(item, baseUrl))
     .filter((item): item is ReaderMediaResource => Boolean(item));
+  const playlist = readReaderPlaylist(meta.playlist);
 
   const videos = resources.filter(resource => resource.kind === "video");
   if (singlePlatformVideo && videos.length === 1 && Array.isArray(meta.formatsWithoutUrl)) {
@@ -729,6 +732,7 @@ export function createReaderMediaIndex(
 
   return {
     platformId,
+    playlist: playlist?.platform === platformId ? playlist : undefined,
     articleKind,
     canonicalUrl: baseUrl,
     coverUrl,

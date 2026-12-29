@@ -14,12 +14,14 @@ const server = await createServer({ configFile: false, root,
   plugins: [react(), { name: "reader-video-fixtures", configureServer(server) {
     server.middlewares.use(async (req, res, next) => {
       const path = new URL(req.url || "/", "http://127.0.0.1").pathname;
-      if (path === "/reader-video-test" || path === "/zh/reader-video-test") {
+      if (["/reader-video-test", "/zh/reader-video-test", "/zh/reader-episodes-test"].includes(path)) {
+        const fixture = path.endsWith("reader-episodes-test") ? "reader-episodes" : "reader-video";
         res.setHeader("Content-Type", "text/html");
         res.end(await server.transformIndexHtml(path, `<!doctype html><html lang="zh"><head><style>
           body{margin:0}#root{width:800px}.reader-video-frame{width:800px;height:450px}
           .reader-video-element{width:100%;height:100%}.reader-video-audio-track{display:none}
-        </style></head><body><div id="root"></div><script type="module" src="/e2e/fixtures/reader-video.tsx"></script></body></html>`));
+          .reader-episode-players{position:relative}.reader-episode-preparing{position:absolute;inset:0;opacity:0;pointer-events:none}
+        </style></head><body><div id="root"></div><script type="module" src="/e2e/fixtures/${fixture}.tsx"></script></body></html>`));
         return;
       }
       if (path === "/blocked.mp4" || path === "/blocked-backup.mp4") {

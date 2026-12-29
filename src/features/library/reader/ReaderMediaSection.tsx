@@ -10,6 +10,8 @@ import {
 } from "./media";
 import { ReaderLivePhoto } from "./ReaderLivePhoto";
 import { ReaderVideo } from "./ReaderVideo";
+import { ReaderEpisodeVideo } from "./ReaderEpisodeVideo";
+import { sessionRevision, useVerifiedUserId } from "../../auth/session";
 
 interface ReaderMediaSectionProps {
   mediaIndex: ReaderMediaIndex;
@@ -147,6 +149,7 @@ export function ReaderMediaSection({
   entryKind,
   onOpenLightbox,
 }: ReaderMediaSectionProps) {
+  const userId = useVerifiedUserId();
   const trailing = useMemo(
     () => mediaIndex.trailingMedia(inlineUrls),
     [inlineUrls, mediaIndex],
@@ -157,6 +160,16 @@ export function ReaderMediaSection({
   );
 
   const segments = useMemo(() => groupMediaSegments(trailing), [trailing]);
+  if (mediaIndex.playlist) {
+    return (
+      <section className="reader-media-section" data-reader-media="section">
+        <ReaderEpisodeVideo
+          key={`${sessionRevision()}:${userId}:${mediaIndex.playlist.sourceUrl}`}
+          mediaIndex={mediaIndex}
+        />
+      </section>
+    );
+  }
 
   const isVideoArticle =
     entryKind?.toLowerCase() === "video" ||
