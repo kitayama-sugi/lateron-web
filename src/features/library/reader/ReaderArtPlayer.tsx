@@ -9,7 +9,7 @@ interface Props {
   videoRef: RefObject<HTMLVideoElement | null>;
   formats: readonly ReaderMediaVariant[];
   formatIndex: number;
-  onFormatChange: (index: string) => void;
+  onFormatChange: (index: string) => void | boolean;
   subtitles?: readonly ReaderSubtitle[];
   subtitleId: string;
   onSubtitleChange: (id: string) => void;
@@ -20,14 +20,27 @@ interface Choice {
   label: string;
 }
 
+function syncMenuSelection(art: Artplayer, name: string, selected: string) {
+  const menu = art.setting.find(name);
+  if (!menu?.selector) return "";
+  for (const item of menu.selector) {
+    item.default = item.value === selected;
+    item.$item?.classList.toggle("art-current", item.default);
+    if (item.default) menu.tooltip = item.html;
+  }
+  return menu.tooltip || "";
+}
+
 function usePlayerMenu(
   player: RefObject<Artplayer | null>,
   name: string,
   title: string,
   choices: Choice[],
   selected: string,
-  onSelect: (value: string) => void,
+  onSelect: (value: string) => void | boolean,
 ) {
+  const current = useRef(selected);
+  current.current = selected;
   useLayoutEffect(() => {
     const art = player.current;
     if (!art || choices.length < 2) return;
@@ -40,7 +53,7 @@ function usePlayerMenu(
         return { value, html: text.innerHTML };
       }),
       onSelect(item) {
-        onSelect(item.value);
+        if (onSelect(item.value) === false) return syncMenuSelection(art, name, current.current);
         return item.html;
       },
     });
@@ -50,13 +63,8 @@ function usePlayerMenu(
   }, [player, name, title, choices, onSelect]);
 
   useLayoutEffect(() => {
-    const menu = player.current?.setting.find(name);
-    if (!menu?.selector) return;
-    for (const item of menu.selector) {
-      item.default = item.value === selected;
-      item.$item?.classList.toggle("art-current", item.default);
-      if (item.default) menu.tooltip = item.html;
-    }
+    const art = player.current;
+    if (art) syncMenuSelection(art, name, selected);
   }, [player, name, choices, selected, title, onSelect]);
 }
 

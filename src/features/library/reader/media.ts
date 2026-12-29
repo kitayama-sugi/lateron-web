@@ -34,6 +34,7 @@ export interface ReaderMediaResource {
   variants: ReaderMediaVariant[];
   companionVideo?: ReaderMediaResource;
   subtitles?: ReaderSubtitle[];
+  rejectedFormats?: Array<{ formatId?: string; qualityLabel?: string; reason: string }>;
 }
 
 export interface ReaderMediaSource {
@@ -691,6 +692,12 @@ export function createReaderMediaIndex(
     .filter((item): item is ReaderMediaResource => Boolean(item));
 
   const videos = resources.filter(resource => resource.kind === "video");
+  if (singlePlatformVideo && videos.length === 1 && Array.isArray(meta.formatsWithoutUrl)) {
+    videos[0]!.rejectedFormats = meta.formatsWithoutUrl.flatMap(raw => {
+      if (!isRecord(raw) || !asString(raw.unavailableReason)) return [];
+      return [{ formatId: asString(raw.formatId), qualityLabel: asString(raw.qualityLabel), reason: asString(raw.unavailableReason)! }];
+    });
+  }
   const extra = platformId && isRecord(meta.extra) ? meta.extra[platformId] : undefined;
   const result = envelope.subtitleResult;
   const matching = isRecord(result) && result.platform === platformId &&

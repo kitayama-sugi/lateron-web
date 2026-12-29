@@ -90,6 +90,16 @@ it("keeps article media independent even when formats share a thumbnail", () => 
   expect(index.resources.every(resource => !resource.subtitles)).toBe(true);
 });
 
+it("keeps denied format explanations without exposing them as selectable video sources", () => {
+  const index = createReaderMediaIndex({ ...parseResult, formatsWithoutUrl: [
+    { kind: "video", formatId: "137", qualityLabel: "1080p", unavailableReason: "access_denied" },
+    { kind: "video", formatId: "313", qualityLabel: "2160p" },
+  ] }, sourceUrl);
+  const video = index.resourceFor("/360")!;
+  expect(video.rejectedFormats).toEqual([{ formatId: "137", qualityLabel: "1080p", reason: "access_denied" }]);
+  expect(index.resolveVideoSources(video).some(source => source.variant.formatId === "137")).toBe(false);
+});
+
 it("loads saved remote WebVTT and Bilibili captions as plain timed text", async () => {
   const fetcher = spyOn(globalThis, "fetch");
   try {

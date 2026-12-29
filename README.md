@@ -59,3 +59,11 @@ bun scripts/check-library.ts
 3. 同源 `GET /api/v1/pricing` 应返回 `{ data: ... }` JSON；未登录 `POST /api/v1/account/library/sync/exchange`（带 sync version 1、body `{ "reader": true }`）应返回 401 JSON，不是 SPA 200。
 4. 测试账号登录须收到 `set-auth-token`；插件授权须明确点击允许后才能领取独立会话。验证两窗口同步、断网重连、空库、退出后不再显示私有内容。不要把测试凭据或响应 token 记录到部署日志。
 5. 用不存在的 `/assets/missing.js` 验证 404；用实际哈希资源验证 MIME/cache header；确认 SSE `Content-Type: text/event-stream` 并能及时收到 `event: update`。
+## Reader video regression tests
+
+`bun run test:browser` runs the real reader/player with local synthetic video
+and audio fixtures. Install Chromium with `bunx playwright install chromium`
+if it is not already available. Tests cover format switches, delayed split
+audio, seek/rate preservation, bounded backup attempts, restoration of the last
+working format, and explanations for formats rejected during collection.
+These tests do not establish access to live YouTube CDN URLs.
