@@ -1,3 +1,5 @@
+import { readReaderSubtitles, type ReaderSubtitle } from "./subtitles";
+
 export type ReaderMediaKind =
   | "image"
   | "video"
@@ -16,6 +18,8 @@ export interface ReaderMediaVariant {
   durationMs?: number;
   bitrate?: number;
   codecs?: string;
+  qualityLabel?: string;
+  formatId?: string;
   hasVideo: boolean;
   hasAudio: boolean;
   audioGroupId?: string;
@@ -29,6 +33,7 @@ export interface ReaderMediaResource {
   thumbnail?: string;
   variants: ReaderMediaVariant[];
   companionVideo?: ReaderMediaResource;
+  subtitles?: ReaderSubtitle[];
 }
 
 export interface ReaderMediaSource {
@@ -53,7 +58,7 @@ export interface ReaderLivePhotoData {
   durationMs?: number;
 }
 
-export type ReaderEmbedProvider = "youtube" | "bilibili" | "vimeo";
+export type ReaderEmbedProvider = "vimeo";
 
 export interface ReaderEmbedSource {
   provider: ReaderEmbedProvider;
@@ -251,6 +256,8 @@ function parseVariant(
     durationMs: asPositiveInt(raw.durationMs ?? raw.duration_ms),
     bitrate: asPositiveInt(raw.bitrate),
     codecs: asString(raw.codecs),
+    qualityLabel: asString(raw.qualityLabel),
+    formatId: asString(raw.formatId ?? raw.itag) ?? (typeof raw.itag === "number" ? String(raw.itag) : undefined),
     hasVideo,
     hasAudio,
     audioGroupId: asString(raw.audioGroupId ?? raw.audio_group_id),
@@ -553,64 +560,6 @@ export function resolvePlatformEmbed(
   const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
   const normalizedPlatform = platformId?.toLowerCase();
 
-  // YouTube
-  if (
-    host === "youtube.com" ||
-    host === "m.youtube.com" ||
-    host === "music.youtube.com" ||
-    host === "youtube-nocookie.com" ||
-    host === "youtu.be" ||
-    normalizedPlatform === "youtube"
-  ) {
-    let videoId: string | undefined;
-    if (host === "youtu.be") {
-      videoId = parsed.pathname.split("/").filter(Boolean)[0];
-    } else if (parsed.pathname === "/watch") {
-      videoId = parsed.searchParams.get("v") ?? undefined;
-    } else {
-      const match = parsed.pathname.match(
-        /^\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{6,20})/,
-      );
-      videoId = match?.[1];
-    }
-    if (videoId && /^[A-Za-z0-9_-]{6,20}$/.test(videoId)) {
-      return {
-        provider: "youtube",
-        providerLabel: "YouTube",
-        embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&playsinline=1`,
-        canonicalUrl: urlString,
-      };
-    }
-  }
-
-  // Bilibili
-  if (
-    host === "bilibili.com" ||
-    host === "m.bilibili.com" ||
-    normalizedPlatform === "bilibili"
-  ) {
-    const bvMatch = parsed.pathname.match(/\/video\/(BV[0-9A-Za-z]+)/i);
-    const avMatch = parsed.pathname.match(/\/video\/av(\d+)/i);
-    const pageRaw = Number(parsed.searchParams.get("p") ?? "1");
-    const page = Number.isInteger(pageRaw) && pageRaw > 0 ? pageRaw : 1;
-    if (bvMatch?.[1]) {
-      return {
-        provider: "bilibili",
-        providerLabel: "Bilibili",
-        embedUrl: `https://player.bilibili.com/player.html?bvid=${encodeURIComponent(bvMatch[1])}&page=${page}&high_quality=1&danmaku=0`,
-        canonicalUrl: urlString,
-      };
-    }
-    if (avMatch?.[1]) {
-      return {
-        provider: "bilibili",
-        providerLabel: "Bilibili",
-        embedUrl: `https://player.bilibili.com/player.html?aid=${encodeURIComponent(avMatch[1])}&page=${page}&high_quality=1&danmaku=0`,
-        canonicalUrl: urlString,
-      };
-    }
-  }
-
   // Vimeo
   if (
     host === "vimeo.com" ||
@@ -667,25 +616,91 @@ function resourceHasInlineUrl(
   return false;
 }
 
+function publicResources(rows: unknown[], baseUrl: string, singlePlatformVideo: boolean) {
+  const resources: ReaderMediaResource[] = [];
+  const groups = new Map<string, ReaderMediaResource>();
+  const audioTracks: ReaderMediaResource[] = [];
+
+  for (const row of rows) {
+    if (!isRecord(row)) continue;
+    const kind = normalizeKind(row.kind);
+    if (!kind) continue;
+    const variant = parseVariant({
+      ...row,
+      durationMs: typeof row.duration === "number" ? row.duration * 1000 : undefined,
+      codecs: [row.videoCodec, row.audioCodec].map(asString).filter(Boolean).join(", "),
+      protocol: row.formatId === "HLS" ? "hls" : row.formatId === "DASH" ? "dash" : row.protocol,
+    }, baseUrl, kind === "livePhoto" || (kind === "video" && row.streamType !== "audioOnly"),
+    kind === "audio" || ((kind === "video" || kind === "livePhoto") && row.streamType !== "videoOnly"));
+    if (!variant) continue;
+    const thumbnail = normalizeMediaUrl(row.thumbnailUrl, baseUrl);
+    if (kind === "livePhoto") {
+      const still = parseResource({ kind, url: thumbnail }, baseUrl);
+      if (still) {
+        still.companionVideo = { kind: "video", variants: [variant] };
+        resources.push(still);
+      }
+      continue;
+    }
+    const resource = { kind, variants: [variant], thumbnail };
+    // The two single-video parsers flatten a resource's formats into individually identified rows.
+    if (singlePlatformVideo && kind === "video" && variant.formatId) {
+      const group = groups.get(thumbnail ?? "");
+      if (group) {
+        group.variants.push(variant);
+        continue;
+      }
+      groups.set(thumbnail ?? "", resource);
+    }
+    if (singlePlatformVideo && kind === "audio" && row.streamType === "audioOnly" && variant.formatId) {
+      audioTracks.push(resource);
+    }
+    resources.push(resource);
+  }
+  for (const audio of audioTracks) {
+    const key = audio.thumbnail ?? "";
+    const split = groups.get(key)?.variants.filter(variant => variant.hasVideo && !variant.hasAudio);
+    if (!split?.length) continue;
+    const groupId = "public-video:" + key;
+    for (const variant of split) variant.audioGroupId = groupId;
+    for (const variant of audio.variants) variant.audioGroupId = groupId;
+  }
+  return resources;
+}
+
 export function createReaderMediaIndex(
   metadata: Record<string, unknown> | undefined,
   canonicalUrl: string,
   savedCoverUrl?: string | null,
 ): ReaderMediaIndex {
-  const meta = isRecord(metadata) ? metadata : {};
+  const envelope = isRecord(metadata) ? metadata : {};
+  const publicResult = isRecord(envelope.parseResult) && !Array.isArray(envelope.media)
+    ? envelope.parseResult : undefined;
+  const meta = publicResult ?? envelope;
   const baseUrl =
-    normalizeMediaUrl(meta.canonicalUrl ?? meta.resolvedUrl, canonicalUrl) ??
+    normalizeMediaUrl(meta.canonicalUrl ?? meta.resolvedUrl ?? meta.sourceUrl, canonicalUrl) ??
     canonicalUrl;
-  const platformId = asString(meta.platformId ?? meta.platform_id);
-  const articleKind = asString(meta.kind);
+  const platformId = asString(meta.platformId ?? meta.platform_id ?? meta.platform);
+  const articleKind = asString(meta.kind ?? meta.type);
+  const singlePlatformVideo = articleKind === "video" && (platformId === "youtube" || platformId === "bilibili");
   const coverUrl =
     normalizeMediaUrl(savedCoverUrl, baseUrl) ??
     normalizeMediaUrl(meta.cover ?? meta.coverImage ?? meta.cover_image, baseUrl);
 
   const rawMedia = Array.isArray(meta.media) ? meta.media : [];
-  const resources = rawMedia
+  const resources = publicResult ? publicResources(rawMedia, baseUrl, singlePlatformVideo) : rawMedia
     .map((item) => parseResource(item, baseUrl))
     .filter((item): item is ReaderMediaResource => Boolean(item));
+
+  const videos = resources.filter(resource => resource.kind === "video");
+  if (singlePlatformVideo && videos.length === 1) {
+    const extra = isRecord(meta.extra) ? meta.extra[platformId] : undefined;
+    const result = envelope.subtitleResult;
+    const matching = isRecord(result) && result.platform === platformId &&
+      normalizeMediaUrl(result.sourceUrl) === baseUrl;
+    const subtitles = readReaderSubtitles(extra, matching ? result : undefined, platformId);
+    if (subtitles.length) videos[0]!.subtitles = subtitles;
+  }
 
   const resourceByUrl = new Map<string, ReaderMediaResource>();
   const variantByUrl = new Map<string, ReaderMediaVariant>();

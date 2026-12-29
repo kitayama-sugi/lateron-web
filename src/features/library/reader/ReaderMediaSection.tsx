@@ -14,6 +14,7 @@ import { ReaderVideo } from "./ReaderVideo";
 interface ReaderMediaSectionProps {
   mediaIndex: ReaderMediaIndex;
   inlineUrls: ReadonlySet<string>;
+  hasInlineVideo?: boolean;
   entryKind?: string;
   onOpenLightbox?: (url: string) => void;
 }
@@ -142,6 +143,7 @@ function ReaderAudioCard({
 export function ReaderMediaSection({
   mediaIndex,
   inlineUrls,
+  hasInlineVideo,
   entryKind,
   onOpenLightbox,
 }: ReaderMediaSectionProps) {
@@ -166,7 +168,7 @@ export function ReaderMediaSection({
       item.companionVideo?.kind === "video",
   );
   const showFallbackEmbed =
-    trailing.length === 0 && !hasAnyVideoResource && isVideoArticle && Boolean(embed);
+    !hasInlineVideo && !hasAnyVideoResource && isVideoArticle;
 
   if (segments.length === 0 && !showFallbackEmbed) return null;
 
@@ -241,7 +243,7 @@ export function ReaderMediaSection({
         }
         return renderItem(segment.item, `s-${segIndex}`, false);
       })}
-      {showFallbackEmbed && embed && (
+      {showFallbackEmbed && (
         <ReaderVideo
           sources={[]}
           posterUrl={mediaIndex.coverUrl}

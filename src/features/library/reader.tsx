@@ -1,3 +1,4 @@
+import { ReaderBodySkeleton } from "./reader/ReaderLoadingSkeleton";
 import {
   ArrowLeft,
   ChevronDown,
@@ -763,22 +764,7 @@ export function LibraryReader({
               )}
             </header>
             {body.isLoading ? (
-              <div
-                className="reader-body-skeleton"
-                role="status"
-                aria-label={m.reader_body_loading()}
-              >
-                <div className="skeleton-line" style={{ width: "92%", height: 14 }} />
-                <div className="skeleton-line" style={{ width: "100%", height: 14 }} />
-                <div className="skeleton-line" style={{ width: "86%", height: 14 }} />
-                <div className="reader-body-skeleton-gap" />
-                <div className="skeleton-line" style={{ width: "96%", height: 14 }} />
-                <div className="skeleton-line" style={{ width: "89%", height: 14 }} />
-                <div className="skeleton-line" style={{ width: "74%", height: 14 }} />
-                <div className="reader-body-skeleton-gap" />
-                <div className="skeleton-line" style={{ width: "94%", height: 14 }} />
-                <div className="skeleton-line" style={{ width: "82%", height: 14 }} />
-              </div>
+              <ReaderBodySkeleton />
             ) : !body.isReady && bodyError ? (
               bodyError
             ) : (
@@ -795,6 +781,7 @@ export function LibraryReader({
                 <ReaderMediaSection
                   mediaIndex={mediaIndex}
                   inlineUrls={inlineMediaUrls}
+                  hasInlineVideo={blocks.some(block => block.media?.kindHint === "video")}
                   entryKind={article.entry.kind}
                   onOpenLightbox={openLightbox}
                 />

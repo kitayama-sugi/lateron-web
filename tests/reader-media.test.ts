@@ -208,17 +208,12 @@ describe("reader media protocol index", () => {
 
   it("resolves allowlisted platform embeds and rejects untrusted URLs", () => {
     const yt = resolvePlatformEmbed("https://youtu.be/dQw4w9WgXcQ");
-    expect(yt?.provider).toBe("youtube");
-    expect(yt?.embedUrl).toBe(
-      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?rel=0&playsinline=1",
-    );
+    expect(yt).toBeUndefined();
 
     const bili = resolvePlatformEmbed(
       "https://www.bilibili.com/video/BV1xx411c7mD?p=2",
     );
-    expect(bili?.provider).toBe("bilibili");
-    expect(bili?.embedUrl).toContain("bvid=BV1xx411c7mD");
-    expect(bili?.embedUrl).toContain("page=2");
+    expect(bili).toBeUndefined();
 
     const vimeo = resolvePlatformEmbed("https://vimeo.com/123456789");
     expect(vimeo?.provider).toBe("vimeo");

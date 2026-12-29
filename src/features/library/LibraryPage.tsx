@@ -1,3 +1,4 @@
+import { ReaderLoadingSkeleton } from "./reader/ReaderLoadingSkeleton";
 import { X } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
@@ -140,7 +141,7 @@ export function LibraryPage({
   ]);
 
   if (library.isPending) {
-    return <LibraryLoadingSkeleton />;
+    return read ? <ReaderLoadingSkeleton /> : <LibraryLoadingSkeleton />;
   }
 
   if (library.error && !library.data) {
@@ -189,7 +190,7 @@ export function LibraryPage({
   if (selected) {
     return (
       <>
-        <Suspense fallback={<LibraryLoadingSkeleton />}>
+        <Suspense fallback={<ReaderLoadingSkeleton />}>
           <LibraryReader
             key={selected.entry.id}
             article={selected}

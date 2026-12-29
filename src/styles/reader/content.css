@@ -221,11 +221,18 @@
 .reader-body-skeleton {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 38px;
   padding-top: 34px;
 }
-.reader-body-skeleton-gap {
-  height: 10px;
+.reader-skeleton-paragraph {
+  display: grid;
+  gap: 14px;
+}
+
+/* Both destinations share the same prerendered HTML until hydration. */
+html[data-initial-reader] .initial-library-loading > .library-shell,
+html:not([data-initial-reader]) .initial-library-loading > .library-reader {
+  display: none;
 }
 .reader-body-error {
   margin-top: 34px;

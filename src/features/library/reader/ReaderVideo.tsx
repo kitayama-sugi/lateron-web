@@ -1,10 +1,10 @@
+import { ReaderArtPlayer } from "./ReaderArtPlayer";
 import {
   AlertCircle,
   ExternalLink,
   Film,
   MonitorPlay,
   Pause,
-  PictureInPicture2,
   Play,
   RotateCcw,
   Volume2,
@@ -28,7 +28,6 @@ import {
   type ReaderVideoSource,
 } from "./media";
 
-const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 2] as const;
 
 type PlayerMode = "poster" | "direct" | "embed" | "error";
 
@@ -112,7 +111,16 @@ export function ReaderVideo({
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [animationPlaying, setAnimationPlaying] = useState(false);
   const [videoMuted, setVideoMuted] = useState(true);
-  const [pipSupported, setPipSupported] = useState(false);
+  const resumeAt = useRef(0);
+  const [subtitleId, setSubtitleId] = useState("");
+  const formats = Array.from(new Set(availableSources.map(source => source.variant)));
+  const rememberPosition = () => {
+    const video = videoRef.current;
+    if (video && video.readyState > 0) {
+      resumeAt.current = video.currentTime;
+      setPlaybackRate(video.playbackRate);
+    }
+  };
 
   const activeSource = availableSources[sourceIndex] ?? availableSources[0];
   const activeUrl = activeSource?.url;
@@ -128,6 +136,8 @@ export function ReaderVideo({
 
   // Reset state if media / sources identity changes (e.g. article switched).
   useEffect(() => {
+    resumeAt.current = 0;
+    setSubtitleId("");
     setSourceIndex(0);
     setPosterFailed(false);
     setAspectRatio(initialAspect);
@@ -139,16 +149,11 @@ export function ReaderVideo({
     programmaticPauseRef.current = false;
   }, [sourceKey, initialAspect, isAnimation]);
 
-  useEffect(() => {
-    setPipSupported(
-      typeof document !== "undefined" &&
-        Boolean(document.pictureInPictureEnabled),
-    );
-  }, []);
 
   const handleSourceError = useCallback(() => {
     if (sourceIndex + 1 < availableSources.length) {
-      setSourceIndex((current) => current + 1);
+      rememberPosition();
+      setSourceIndex(sourceIndex + 1);
       return;
     }
     setMode("error");
@@ -163,6 +168,15 @@ export function ReaderVideo({
     let cancelled = false;
     let hlsInstance: { destroy(): void } | null = null;
 
+    const restore = () => {
+      if (resumeAt.current > 0) {
+        video.currentTime = Math.min(resumeAt.current, video.duration || Infinity);
+        resumeAt.current = 0;
+      }
+      video.playbackRate = playbackRate;
+    };
+    video.addEventListener("loadedmetadata", restore);
+    video.muted = videoMuted;
     const tryPlay = () => {
       if (cancelled || userPausedRef.current) return;
       video.playbackRate = playbackRate;
@@ -229,6 +243,7 @@ export function ReaderVideo({
 
     return () => {
       cancelled = true;
+      video.removeEventListener("loadedmetadata", restore);
       if (hlsInstance) {
         hlsInstance.destroy();
         hlsInstance = null;
@@ -279,7 +294,10 @@ export function ReaderVideo({
         void audio.play().catch(() => {});
       }
     };
-    video.addEventListener("play", syncPlay);
+    video.addEventListener("playing", syncPlay);
+    video.addEventListener("waiting", syncPause);
+    video.addEventListener("ended", syncPause);
+    audio.addEventListener("error", handleSourceError);
     video.addEventListener("pause", syncPause);
     video.addEventListener("seeking", syncSeek);
     video.addEventListener("timeupdate", syncTime);
@@ -287,7 +305,10 @@ export function ReaderVideo({
     video.addEventListener("volumechange", syncVolume);
 
     return () => {
-      video.removeEventListener("play", syncPlay);
+      video.removeEventListener("playing", syncPlay);
+      video.removeEventListener("waiting", syncPause);
+      video.removeEventListener("ended", syncPause);
+      audio.removeEventListener("error", handleSourceError);
       video.removeEventListener("pause", syncPause);
       video.removeEventListener("seeking", syncSeek);
       video.removeEventListener("timeupdate", syncTime);
@@ -297,7 +318,7 @@ export function ReaderVideo({
       audio.removeAttribute("src");
       audio.load();
     };
-  }, [activeAudioUrl, mode]);
+  }, [activeAudioUrl, activeUrl, handleSourceError, mode]);
 
   // Update playback rate cleanly when toggled.
   useEffect(() => {
@@ -421,27 +442,34 @@ export function ReaderVideo({
     setMode("direct");
   };
 
-  const cycleRate = () => {
-    const index = PLAYBACK_RATES.indexOf(
-      playbackRate as (typeof PLAYBACK_RATES)[number],
-    );
-    const next = PLAYBACK_RATES[(index + 1) % PLAYBACK_RATES.length] ?? 1;
-    setPlaybackRate(next);
-  };
-
-  const togglePip = async () => {
+  useEffect(() => {
     const video = videoRef.current;
-    if (!video || !pipSupported) return;
-    try {
-      if (document.pictureInPictureElement === video) {
-        await document.exitPictureInPicture();
-      } else {
-        await video.requestPictureInPicture();
+    if (mode !== "direct" || !video || isAnimation) return;
+    const onPlay = () => { userPausedRef.current = false; };
+    const onPause = () => {
+      if (!programmaticPauseRef.current && !video.ended && !video.error && video.readyState > 0) {
+        userPausedRef.current = true;
       }
-    } catch {
-      // Ignore PiP rejection.
-    }
-  };
+      programmaticPauseRef.current = false;
+    };
+    const onVolume = () => setVideoMuted(video.muted);
+    const onMetadata = () => {
+      if (video.videoWidth && video.videoHeight)
+        setAspectRatio(Math.min(2.6, Math.max(0.45, video.videoWidth / video.videoHeight)));
+    };
+    video.addEventListener("play", onPlay);
+    video.addEventListener("pause", onPause);
+    video.addEventListener("volumechange", onVolume);
+    video.addEventListener("loadedmetadata", onMetadata);
+    video.addEventListener("error", handleSourceError);
+    return () => {
+      video.removeEventListener("play", onPlay);
+      video.removeEventListener("pause", onPause);
+      video.removeEventListener("volumechange", onVolume);
+      video.removeEventListener("loadedmetadata", onMetadata);
+      video.removeEventListener("error", handleSourceError);
+    };
+  }, [mode, isAnimation, handleSourceError]);
 
   const toggleAnimationPlay = () => {
     const video = videoRef.current;
@@ -489,11 +517,10 @@ export function ReaderVideo({
       >
         {mode === "direct" && activeSource && (
           <>
-            <video
+            {isAnimation ? <video
               ref={videoRef}
               className="reader-video-element"
               poster={showPosterImage ? posterUrl : undefined}
-              controls={!isAnimation}
               playsInline
               loop={isAnimation}
               muted={videoMuted}
@@ -527,24 +554,13 @@ export function ReaderVideo({
                 }
               }}
               onError={handleSourceError}
-            />
+            /> : <ReaderArtPlayer videoRef={videoRef} subtitle={media?.subtitles?.find(track => track.id === subtitleId)} />}
             {activeSource.audio && (
               <audio
                 ref={audioRef}
                 preload="metadata"
                 className="reader-video-audio-track"
               />
-            )}
-            {!isAnimation && videoMuted && (
-              <button
-                type="button"
-                className="reader-video-quick-mute"
-                onClick={toggleVideoMute}
-                aria-label={m.reader_media_unmute()}
-                title={m.reader_media_unmute()}
-              >
-                <VolumeX size={14} aria-hidden="true" />
-              </button>
             )}
             {isAnimation && (
               <div className="reader-animation-overlay">
@@ -631,7 +647,7 @@ export function ReaderVideo({
             )}
             <div className="reader-video-scrim" aria-hidden="true" />
 
-            {mode === "poster" && (
+            {mode === "poster" && (hasDirect || embed) && (
               <>
                 <button
                   type="button"
@@ -667,7 +683,7 @@ export function ReaderVideo({
               </>
             )}
 
-            {mode === "error" && (
+            {(mode === "error" || (!hasDirect && !embed)) && (
               <div className="reader-video-error-card" role="status">
                 <div className="reader-video-error-copy">
                   <AlertCircle size={16} aria-hidden="true" />
@@ -718,30 +734,28 @@ export function ReaderVideo({
 
       <figcaption className="reader-media-footer">
         <div className="reader-media-footer-left">
-          {mode === "direct" && !isAnimation && (
-            <>
-              <button
-                type="button"
-                className="reader-media-meta-btn"
-                onClick={cycleRate}
-                title={m.reader_media_speed()}
-                aria-label={m.reader_media_speed()}
-              >
-                {playbackRate}×
-              </button>
-              {pipSupported && (
-                <button
-                  type="button"
-                  className="reader-media-meta-btn"
-                  onClick={() => void togglePip()}
-                  title={m.reader_media_pip()}
-                  aria-label={m.reader_media_pip()}
-                >
-                  <PictureInPicture2 size={13} aria-hidden="true" />
-                  <span>{m.reader_media_pip()}</span>
-                </button>
-              )}
-            </>
+          {mode === "direct" && !isAnimation && formats.length > 1 && (
+            <select className="reader-media-meta-btn" aria-label={m.reader_media_format()}
+              value={formats.indexOf(activeSource!.variant)}
+              onChange={event => {
+                rememberPosition();
+                const variant = formats[Number(event.target.value)];
+                setSourceIndex(availableSources.findIndex(source => source.variant === variant));
+              }}>
+              {formats.map((variant, index) => (
+                <option key={index} value={index}>
+                  {[variant.qualityLabel || (variant.height && `${variant.height}p`),
+                    variant.codecs || variant.mimeType || variant.protocol, variant.formatId || index + 1].filter(Boolean).join(" · ")}
+                </option>
+              ))}
+            </select>
+          )}
+          {mode === "direct" && !!media?.subtitles?.length && (
+            <select className="reader-media-meta-btn" aria-label={m.reader_media_subtitles()}
+              value={subtitleId} onChange={event => setSubtitleId(event.target.value)}>
+              <option value="">{m.reader_media_subtitles_off()}</option>
+              {media.subtitles.map(track => <option key={track.id} value={track.id}>{track.label}</option>)}
+            </select>
           )}
           {embed && mode !== "embed" && (
             <button
