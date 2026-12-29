@@ -263,9 +263,13 @@ export function LibraryReader({
       ),
     [article.entry.canonicalUrl, article.entry.coverUrl, article.metadata],
   );
+  const displayMarkdown = useMemo(
+    () => mediaIndex.displayMarkdown(body.markdown),
+    [body.markdown, mediaIndex],
+  );
   const blocks = useMemo(
-    () => tokenBlocks(body.markdown, mediaIndex.canonicalUrl),
-    [body.markdown, mediaIndex.canonicalUrl],
+    () => tokenBlocks(displayMarkdown, mediaIndex.canonicalUrl),
+    [displayMarkdown, mediaIndex.canonicalUrl],
   );
   const inlineMediaUrls = useMemo(
     () => collectInlineMediaUrls(blocks),
@@ -543,8 +547,8 @@ export function LibraryReader({
   const savedDate = formatDateValue(article.entry.savedAtSeconds);
   const displayDate = publishedDate ?? savedDate ?? "";
   const { readingMinutes, wordCount } = useMemo(
-    () => estimateReadingStats(body.markdown),
-    [body.markdown],
+    () => estimateReadingStats(displayMarkdown),
+    [displayMarkdown],
   );
 
   const readerStyle = useMemo(

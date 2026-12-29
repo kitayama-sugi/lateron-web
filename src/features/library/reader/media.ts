@@ -1,4 +1,4 @@
-import { readReaderSubtitles, type ReaderSubtitle } from "./subtitles";
+import { readReaderSubtitles, withoutSavedTranscript, type ReaderSubtitle } from "./subtitles";
 
 export type ReaderMediaKind =
   | "image"
@@ -68,6 +68,7 @@ export interface ReaderEmbedSource {
 }
 
 export interface ReaderMediaIndex {
+  displayMarkdown(markdown: string): string;
   platformId?: string;
   articleKind?: string;
   canonicalUrl: string;
@@ -618,8 +619,7 @@ function resourceHasInlineUrl(
 
 function publicResources(rows: unknown[], baseUrl: string, singlePlatformVideo: boolean) {
   const resources: ReaderMediaResource[] = [];
-  const groups = new Map<string, ReaderMediaResource>();
-  const audioTracks: ReaderMediaResource[] = [];
+  let platformVideo: ReaderMediaResource | undefined;
 
   for (const row of rows) {
     if (!isRecord(row)) continue;
@@ -643,27 +643,23 @@ function publicResources(rows: unknown[], baseUrl: string, singlePlatformVideo: 
       continue;
     }
     const resource = { kind, variants: [variant], thumbnail };
-    // The two single-video parsers flatten a resource's formats into individually identified rows.
-    if (singlePlatformVideo && kind === "video" && variant.formatId) {
-      const group = groups.get(thumbnail ?? "");
-      if (group) {
-        group.variants.push(variant);
-        continue;
+    if (singlePlatformVideo && (kind === "video" || (kind === "audio" && row.streamType === "audioOnly"))) {
+      if (!platformVideo) {
+        platformVideo = { kind: "video", variants: [], thumbnail };
+        resources.push(platformVideo);
       }
-      groups.set(thumbnail ?? "", resource);
-    }
-    if (singlePlatformVideo && kind === "audio" && row.streamType === "audioOnly" && variant.formatId) {
-      audioTracks.push(resource);
+      platformVideo.thumbnail ??= thumbnail;
+      platformVideo.variants.push(variant);
+      continue;
     }
     resources.push(resource);
   }
-  for (const audio of audioTracks) {
-    const key = audio.thumbnail ?? "";
-    const split = groups.get(key)?.variants.filter(variant => variant.hasVideo && !variant.hasAudio);
-    if (!split?.length) continue;
-    const groupId = "public-video:" + key;
-    for (const variant of split) variant.audioGroupId = groupId;
-    for (const variant of audio.variants) variant.audioGroupId = groupId;
+  const splitAudio = platformVideo?.variants.filter(variant => !variant.hasVideo && variant.hasAudio);
+  if (platformVideo && splitAudio?.length) {
+    const defaultGroup = splitAudio[0]!.audioGroupId ?? "public-video";
+    for (const variant of platformVideo.variants) {
+      if (!variant.hasAudio || !variant.hasVideo) variant.audioGroupId ??= defaultGroup;
+    }
   }
   return resources;
 }
@@ -675,7 +671,9 @@ export function createReaderMediaIndex(
 ): ReaderMediaIndex {
   const envelope = isRecord(metadata) ? metadata : {};
   const publicResult = isRecord(envelope.parseResult) && !Array.isArray(envelope.media)
-    ? envelope.parseResult : undefined;
+    ? envelope.parseResult
+    : typeof envelope.platform === "string" && typeof envelope.type === "string" && !envelope.platformId
+      ? envelope : undefined;
   const meta = publicResult ?? envelope;
   const baseUrl =
     normalizeMediaUrl(meta.canonicalUrl ?? meta.resolvedUrl ?? meta.sourceUrl, canonicalUrl) ??
@@ -693,13 +691,14 @@ export function createReaderMediaIndex(
     .filter((item): item is ReaderMediaResource => Boolean(item));
 
   const videos = resources.filter(resource => resource.kind === "video");
-  if (singlePlatformVideo && videos.length === 1) {
-    const extra = isRecord(meta.extra) ? meta.extra[platformId] : undefined;
-    const result = envelope.subtitleResult;
-    const matching = isRecord(result) && result.platform === platformId &&
-      normalizeMediaUrl(result.sourceUrl) === baseUrl;
-    const subtitles = readReaderSubtitles(extra, matching ? result : undefined, platformId);
-    if (subtitles.length) videos[0]!.subtitles = subtitles;
+  const extra = platformId && isRecord(meta.extra) ? meta.extra[platformId] : undefined;
+  const result = envelope.subtitleResult;
+  const matching = isRecord(result) && result.platform === platformId &&
+    normalizeMediaUrl(result.sourceUrl) === baseUrl;
+  const subtitles = platformId === "youtube" || platformId === "bilibili"
+    ? readReaderSubtitles(extra, matching ? result : undefined, platformId) : [];
+  if (singlePlatformVideo && videos.length === 1 && subtitles.length) {
+    videos[0]!.subtitles = subtitles;
   }
 
   const resourceByUrl = new Map<string, ReaderMediaResource>();
@@ -727,6 +726,9 @@ export function createReaderMediaIndex(
     canonicalUrl: baseUrl,
     coverUrl,
     resources,
+    displayMarkdown(markdown: string) {
+      return withoutSavedTranscript(markdown, subtitles);
+    },
     resourceFor(url: string) {
       const normalized = normalizeMediaUrl(url, baseUrl) ?? url;
       return resourceByUrl.get(normalized) ?? resourceByUrl.get(url);

@@ -113,14 +113,24 @@ export function ReaderVideo({
   const [videoMuted, setVideoMuted] = useState(true);
   const resumeAt = useRef(0);
   const [subtitleId, setSubtitleId] = useState("");
-  const formats = Array.from(new Set(availableSources.map(source => source.variant)));
-  const rememberPosition = () => {
+  const formats = useMemo(
+    () => Array.from(new Set(availableSources.map(source => source.variant))),
+    [availableSources],
+  );
+  const rememberPosition = useCallback(() => {
     const video = videoRef.current;
     if (video && video.readyState > 0) {
       resumeAt.current = video.currentTime;
       setPlaybackRate(video.playbackRate);
     }
-  };
+  }, []);
+  const changeFormat = useCallback((index: string) => {
+    const variant = formats[Number(index)];
+    const next = availableSources.findIndex(source => source.variant === variant);
+    if (next < 0) return;
+    rememberPosition();
+    setSourceIndex(next);
+  }, [availableSources, formats, rememberPosition]);
 
   const activeSource = availableSources[sourceIndex] ?? availableSources[0];
   const activeUrl = activeSource?.url;
@@ -554,7 +564,17 @@ export function ReaderVideo({
                 }
               }}
               onError={handleSourceError}
-            /> : <ReaderArtPlayer videoRef={videoRef} subtitle={media?.subtitles?.find(track => track.id === subtitleId)} />}
+            /> : (
+              <ReaderArtPlayer
+                videoRef={videoRef}
+                formats={formats}
+                formatIndex={formats.indexOf(activeSource.variant)}
+                onFormatChange={changeFormat}
+                subtitles={media?.subtitles}
+                subtitleId={subtitleId}
+                onSubtitleChange={setSubtitleId}
+              />
+            )}
             {activeSource.audio && (
               <audio
                 ref={audioRef}
@@ -734,29 +754,6 @@ export function ReaderVideo({
 
       <figcaption className="reader-media-footer">
         <div className="reader-media-footer-left">
-          {mode === "direct" && !isAnimation && formats.length > 1 && (
-            <select className="reader-media-meta-btn" aria-label={m.reader_media_format()}
-              value={formats.indexOf(activeSource!.variant)}
-              onChange={event => {
-                rememberPosition();
-                const variant = formats[Number(event.target.value)];
-                setSourceIndex(availableSources.findIndex(source => source.variant === variant));
-              }}>
-              {formats.map((variant, index) => (
-                <option key={index} value={index}>
-                  {[variant.qualityLabel || (variant.height && `${variant.height}p`),
-                    variant.codecs || variant.mimeType || variant.protocol, variant.formatId || index + 1].filter(Boolean).join(" · ")}
-                </option>
-              ))}
-            </select>
-          )}
-          {mode === "direct" && !!media?.subtitles?.length && (
-            <select className="reader-media-meta-btn" aria-label={m.reader_media_subtitles()}
-              value={subtitleId} onChange={event => setSubtitleId(event.target.value)}>
-              <option value="">{m.reader_media_subtitles_off()}</option>
-              {media.subtitles.map(track => <option key={track.id} value={track.id}>{track.label}</option>)}
-            </select>
-          )}
           {embed && mode !== "embed" && (
             <button
               type="button"

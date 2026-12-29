@@ -1,15 +1,81 @@
 import Artplayer from "artplayer";
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import type { ReaderMediaVariant } from "./media";
 import { getLocale } from "../../../lib/i18n";
 import * as m from "../../../paraglide/messages.js";
 import { loadSubtitleVtt, type ReaderSubtitle } from "./subtitles";
 
 interface Props {
   videoRef: RefObject<HTMLVideoElement | null>;
-  subtitle?: ReaderSubtitle;
+  formats: readonly ReaderMediaVariant[];
+  formatIndex: number;
+  onFormatChange: (index: string) => void;
+  subtitles?: readonly ReaderSubtitle[];
+  subtitleId: string;
+  onSubtitleChange: (id: string) => void;
 }
 
-export function ReaderArtPlayer({ videoRef, subtitle }: Props) {
+interface Choice {
+  value: string;
+  label: string;
+}
+
+function usePlayerMenu(
+  player: RefObject<Artplayer | null>,
+  name: string,
+  title: string,
+  choices: Choice[],
+  selected: string,
+  onSelect: (value: string) => void,
+) {
+  useLayoutEffect(() => {
+    const art = player.current;
+    if (!art || choices.length < 2) return;
+    art.setting.add({
+      name,
+      html: title,
+      selector: choices.map(({ value, label }) => {
+        const text = document.createElement("span");
+        text.textContent = label;
+        return { value, html: text.innerHTML };
+      }),
+      onSelect(item) {
+        onSelect(item.value);
+        return item.html;
+      },
+    });
+    return () => {
+      if (!art.isDestroy) art.setting.remove(name);
+    };
+  }, [player, name, title, choices, onSelect]);
+
+  useLayoutEffect(() => {
+    const menu = player.current?.setting.find(name);
+    if (!menu?.selector) return;
+    for (const item of menu.selector) {
+      item.default = item.value === selected;
+      item.$item?.classList.toggle("art-current", item.default);
+      if (item.default) menu.tooltip = item.html;
+    }
+  }, [player, name, choices, selected, title, onSelect]);
+}
+
+export function ReaderArtPlayer({
+  videoRef, formats, formatIndex, onFormatChange, subtitles, subtitleId, onSubtitleChange,
+}: Props) {
+  const subtitle = subtitles?.find(track => track.id === subtitleId);
+  const formatChoices = useMemo(() => formats.map((variant, index) => ({
+    value: String(index),
+    label: [
+      variant.qualityLabel || (variant.height && `${variant.height}p`),
+      variant.codecs || variant.mimeType || variant.protocol,
+      variant.formatId || index + 1,
+    ].filter(Boolean).join(" · "),
+  })), [formats]);
+  const subtitleChoices = useMemo(() => [
+    { value: "", label: m.reader_media_subtitles_off() },
+    ...(subtitles ?? []).map(track => ({ value: track.id, label: track.label })),
+  ], [subtitles]);
   const container = useRef<HTMLDivElement>(null);
   const player = useRef<Artplayer | null>(null);
 
@@ -31,6 +97,9 @@ export function ReaderArtPlayer({ videoRef, subtitle }: Props) {
       art.destroy();
     };
   }, [videoRef]);
+
+  usePlayerMenu(player, "reader-format", m.reader_media_format(), formatChoices, String(formatIndex), onFormatChange);
+  usePlayerMenu(player, "reader-subtitles", m.reader_media_subtitles(), subtitleChoices, subtitleId, onSubtitleChange);
 
   useEffect(() => {
     const art = player.current;

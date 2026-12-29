@@ -82,6 +82,21 @@ export function readReaderSubtitles(extra: unknown, subtitleResult: unknown, pla
   return [...tracks.values()].filter(track => track.url || track.cues?.length);
 }
 
+export function withoutSavedTranscript(markdown: string, tracks: ReaderSubtitle[]): string {
+  if (!tracks.some(track => track.cues?.length)) return markdown;
+  const headings = markdown.matchAll(/^## Transcript(?: \([^\r\n]*\))?[ \t]*\r?$/gm);
+  const last = Array.from(headings).at(-1);
+  if (!last) return markdown;
+  const suffix = markdown.slice(last.index + last[0].length).trim();
+  const timestamp = /^\*\*\[\d+(?::\d{2}){1,2}\]\*\*[ \t]*/gm;
+  if (suffix.search(timestamp) !== 0) return markdown;
+  const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
+  const text = normalize(suffix.replace(timestamp, ""));
+  const matches = tracks.some(track => track.cues?.length &&
+    normalize(track.cues.map(cue => cue.text).join(" ")) === text);
+  return matches ? markdown.slice(0, last.index).trimEnd() : markdown;
+}
+
 function timestamp(seconds: number) {
   const ms = Math.round(seconds * 1000);
   const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");

@@ -58,6 +58,29 @@ it("adapts public formats and scopes their split audio and subtitle result", asy
   expect(mismatch.resourceFor("/360")?.subtitles).toBeUndefined();
 });
 
+for (const platform of ["youtube", "bilibili"]) {
+  it(`groups flat saved ${platform} formats and hides only the saved caption text`, () => {
+    const index = createReaderMediaIndex({
+      ...parseResult, platform,
+      media: [
+        { kind: "audio", url: "/aac", streamType: "audioOnly", audioGroupId: "en" },
+        { kind: "video", url: "/720", streamType: "videoOnly", audioGroupId: "en" },
+        { kind: "video", url: "/360", streamType: "muxed", thumbnailUrl: "/cover" },
+      ],
+      subtitleResult: { ...subtitleResult, platform },
+    }, sourceUrl);
+    const video = index.resourceFor("/720")!;
+    expect(index.trailingMedia(new Set())).toEqual([video]);
+    expect(index.resourceFor("/360")).toBe(video);
+    expect(index.resolveVideoSources(video).find(source => source.url.endsWith("/720"))?.audio?.url).toEndWith("/aac");
+    const description = "Video description\n\n## Chapters\n\n1. Intro";
+    const body = description + "\n\n## Transcript (English)\n\n**[00:01]** Hello";
+    expect(index.displayMarkdown(body)).toBe(description);
+    expect(index.displayMarkdown(body + " world")).toBe(body + " world");
+    expect(video.subtitles?.[0]?.cues?.[0]?.text).toBe("Hello");
+  });
+}
+
 it("keeps article media independent even when formats share a thumbnail", () => {
   const index = createReaderMediaIndex({
     parseResult: { ...parseResult, type: "richtext" }, subtitleResult,
