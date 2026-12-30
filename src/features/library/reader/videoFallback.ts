@@ -1,5 +1,7 @@
 import type { ReaderMediaVariant, ReaderVideoSource } from "./media";
 
+import { sameQuality } from "./videoQuality";
+
 const MAX_ATTEMPTS = 3;
 const key = (source: ReaderVideoSource) => `${source.url}\0${source.audio?.url ?? ""}`;
 
@@ -32,7 +34,7 @@ export class ReaderVideoFallback {
   select(sources: readonly ReaderVideoSource[], index: number): number | null {
     const variant = sources[index]?.variant;
     if (!variant) return null;
-    const next = sources.findIndex(source => source.variant === variant && this.usable(source));
+    const next = sources.findIndex(source => sameQuality(source.variant, variant) && this.usable(source));
     if (next < 0) return null;
     this.selected = variant;
     this.current = next;
@@ -54,7 +56,7 @@ export class ReaderVideoFallback {
     else this.badVideo.add(source.url);
     const variant = this.selected ?? source.variant;
     const next = this.attempted.size < MAX_ATTEMPTS ? sources.findIndex(candidate =>
-      candidate.variant === variant && this.usable(candidate) && !this.attempted.has(key(candidate)),
+      sameQuality(candidate.variant, variant) && this.usable(candidate) && !this.attempted.has(key(candidate)),
     ) : -1;
     if (next >= 0) {
       this.current = next;

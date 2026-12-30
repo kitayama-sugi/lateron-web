@@ -50,7 +50,7 @@ import {
 } from "./useReaderSelection";
 import { ReaderPanel } from "./reader/ReaderPanel";
 import { Composer } from "./reader/Composer";
-import { collectInlineMediaUrls, tokenBlocks } from "./reader/markdown";
+import { prepareReaderMedia } from "./reader/markdown";
 import {
   rangeForAnchor,
   selectedAnchors,
@@ -267,13 +267,11 @@ export function LibraryReader({
     () => mediaIndex.displayMarkdown(body.markdown),
     [body.markdown, mediaIndex],
   );
-  const blocks = useMemo(
-    () => tokenBlocks(displayMarkdown, mediaIndex.canonicalUrl),
-    [displayMarkdown, mediaIndex.canonicalUrl],
-  );
-  const inlineMediaUrls = useMemo(
-    () => collectInlineMediaUrls(blocks),
-    [blocks],
+  const contentHtml = mediaIndex.platformId === "facebook" && typeof article.metadata.contentHtml === "string"
+    ? article.metadata.contentHtml : undefined;
+  const { blocks, inlineMediaUrls } = useMemo(
+    () => prepareReaderMedia(displayMarkdown, mediaIndex, article.entry.kind, contentHtml),
+    [displayMarkdown, mediaIndex, article.entry.kind, contentHtml],
   );
   const lightboxItems = useMemo(
     () => collectReaderLightboxItems(blocks, mediaIndex, inlineMediaUrls),

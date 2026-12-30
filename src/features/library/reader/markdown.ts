@@ -1,6 +1,6 @@
 import DOMPurify from "dompurify";
 import { marked, type Token } from "marked";
-import { isDirectVideoUrl, normalizeMediaUrl } from "./media";
+import { isDirectVideoUrl, isReaderVideoAnimation, normalizeMediaUrl, type ReaderMediaIndex } from "./media";
 
 export interface ReaderBlockMedia {
   url: string;
@@ -304,6 +304,82 @@ export function collectInlineMediaUrls(
     }
   }
   return urls;
+}
+
+function snapshotBlocks(html: string, baseUrl: string): ReaderMarkdownBlock[] {
+  const fragment = DOMPurify.sanitize(html, {
+    RETURN_DOM_FRAGMENT: true,
+    FORBID_TAGS: ["style", "form", "input", "button", "svg", "iframe"],
+    FORBID_ATTR: ["style", "class"],
+  });
+  const blocks: ReaderMarkdownBlock[] = [];
+  function append(node: Node) {
+    if (node.nodeType === Node.TEXT_NODE && !node.textContent?.trim()) return;
+    if (node instanceof Element && !node.id && /^(DIV|SECTION)$/.test(node.tagName) &&
+        node.children.length && Array.from(node.children).every(child => /^(DIV|SECTION|P|H[1-6]|UL|OL|PRE|TABLE|FIGURE|BLOCKQUOTE|HR)$/.test(child.tagName)) &&
+        !Array.from(node.childNodes).some(child => child.nodeType === Node.TEXT_NODE && child.textContent?.trim())) {
+      node.childNodes.forEach(append);
+      return;
+    }
+    const wrapper = document.createElement("div");
+    wrapper.appendChild(node.cloneNode(true));
+    const inlineUrls = new Set<string>();
+    const inlineImages: ReaderInlineImage[] = [];
+    extractHtmlMediaUrls(wrapper.innerHTML, baseUrl, inlineUrls, inlineImages);
+    const text = wrapper.textContent || "";
+    const heading = node instanceof Element && /^H[1-6]$/.test(node.tagName)
+      ? { level: Number(node.tagName.slice(1)), title: text } : undefined;
+    blocks.push({ html: wrapper.innerHTML, text, heading, inlineUrls: [...inlineUrls], inlineImages });
+  }
+  fragment?.childNodes.forEach(append);
+  return blocks;
+}
+
+export function prepareReaderMedia(markdown: string, index: ReaderMediaIndex, entryKind?: string, contentHtml?: string) {
+  const blocks = contentHtml && typeof DOMPurify.sanitize === "function"
+    ? snapshotBlocks(contentHtml, index.canonicalUrl) : tokenBlocks(markdown, index.canonicalUrl);
+  const inlineMediaUrls = collectInlineMediaUrls(blocks);
+  const posters = new Set<string>();
+  function addPoster(url?: string) {
+    if (url) posters.add(url);
+  }
+  for (const { media } of blocks) {
+    if (!media) continue;
+    const matched = index.resourceFor(media.url) ??
+      media.sourceUrls?.map(url => index.resourceFor(url)).find(Boolean);
+    if (matched?.kind === "video" || (matched && isReaderVideoAnimation(matched))) {
+      addPoster(media.poster ?? index.resolvePosterUrl(matched));
+    } else if (!matched && media.kindHint === "video") {
+      addPoster(media.poster ?? index.coverUrl);
+    }
+  }
+  for (const resource of index.trailingMedia(inlineMediaUrls)) {
+    if (resource.kind === "video" || isReaderVideoAnimation(resource)) {
+      addPoster(index.resolvePosterUrl(resource));
+    }
+  }
+  if (index.playlist || entryKind?.toLowerCase() === "video" || index.articleKind?.toLowerCase() === "video") {
+    addPoster(index.coverUrl);
+  }
+  if (!posters.size) return { blocks, inlineMediaUrls };
+
+  // The player already represents these image attachments in the media list.
+  for (const resource of index.resources) {
+    const primary = resource.variants[0];
+    if (resource.kind === "image" && primary && posters.has(primary.url)) {
+      inlineMediaUrls.add(primary.url);
+    }
+  }
+  const visibleBlocks = blocks.map(block => {
+    const image = block.media?.kindHint === "image" ? block.media.url
+      : /^\s*(?:<p>\s*)?<img\b[^>]*>\s*(?:<\/p>)?\s*$/i.test(block.html) ? block.inlineImages[0]?.url : undefined;
+    if (!image || !posters.has(image)) return block;
+    const matched = index.resourceFor(image);
+    if (matched && matched.kind !== "image") return block;
+    // Keep a block slot so existing selections and highlights retain their indices.
+    return { ...block, html: "", text: "", media: undefined, inlineImages: [] };
+  });
+  return { blocks: visibleBlocks, inlineMediaUrls };
 }
 
 export function tokenBlocks(

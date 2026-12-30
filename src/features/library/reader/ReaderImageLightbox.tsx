@@ -890,6 +890,11 @@ export function ReaderImageLightbox({
             src={activeStillUrl}
             alt={item.alt ?? ""}
             className={`reader-lightbox-img ${liveVideoVisible ? "is-hidden" : ""}`}
+            onLoad={({ currentTarget: image }) => {
+              if (image.naturalHeight > 0) {
+                image.style.setProperty("--image-aspect", String(image.naturalWidth / image.naturalHeight));
+              }
+            }}
             draggable={false}
             referrerPolicy="no-referrer"
             onError={() => {

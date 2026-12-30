@@ -491,6 +491,17 @@ describe("card media, site resolution, and excerpt helpers", () => {
     });
   });
 
+  it("uses bundled icons for Instagram and both Threads domains", () => {
+    for (const [host, name, path] of [
+      ["www.instagram.com", "Instagram", "/images/instagram-icon.png"],
+      ["www.threads.net", "Threads", "/images/threads-icon.ico"],
+      ["threads.com", "Threads", "/images/threads-icon.ico"],
+    ] as const) {
+      const article = makeArticle("post", { canonicalUrl: `https://${host}/post` });
+      expect(resolveArticleSite(article)).toMatchObject({ name, iconUrl: path });
+    }
+  });
+
   it("resolves article site name, logo URL, and monogram", () => {
     const known = makeArticle("s1", {
       canonicalUrl: "https://mp.weixin.qq.com/s/test",

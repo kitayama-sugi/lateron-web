@@ -196,7 +196,17 @@ const AVATAR_FILENAME_PATTERNS: RegExp[] = [
 
 const ZHIHU_AVATAR_RE = /zhimg\.com\/.*_(?:im|is|xs|s|l)\.(?:jpg|jpeg|png|webp)$/i;
 
-const KNOWN_SITES: Array<{ match: (host: string) => boolean; name: string }> = [
+const KNOWN_SITES: Array<{ match: (host: string) => boolean; name: string; iconUrl?: string }> = [
+  {
+    match: (h) => /(^|\.)instagram\.com$/.test(h),
+    name: "Instagram",
+    iconUrl: "/images/instagram-icon.png",
+  },
+  {
+    match: (h) => /(^|\.)threads\.(net|com)$/.test(h),
+    name: "Threads",
+    iconUrl: "/images/threads-icon.ico",
+  },
   { match: (h) => h === "mp.weixin.qq.com", name: "微信公众号" },
   { match: (h) => h === "zhihu.com" || h.endsWith(".zhihu.com"), name: "知乎" },
   {
@@ -527,9 +537,9 @@ export function resolveArticleSite(article: LibraryArticle): ArticleSiteInfo {
     "source_name",
   );
   const knownSite = hostname
-    ? KNOWN_SITES.find((site) => site.match(hostname.toLowerCase()))?.name
+    ? KNOWN_SITES.find((site) => site.match(hostname.toLowerCase()))
     : undefined;
-  const name = explicitName || knownSite || hostname || "Lateron";
+  const name = explicitName || knownSite?.name || hostname || "Lateron";
 
   let iconUrl: string | undefined;
   for (const key of [
@@ -545,6 +555,7 @@ export function resolveArticleSite(article: LibraryArticle): ArticleSiteInfo {
       break;
     }
   }
+  iconUrl = knownSite?.iconUrl ?? iconUrl;
   if (!iconUrl && article.entry.canonicalUrl) {
     try {
       const parsed = new URL(article.entry.canonicalUrl);

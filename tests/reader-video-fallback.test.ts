@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
 import type { ReaderMediaVariant, ReaderVideoSource } from "../src/features/library/reader/media";
+import { orderByPlaybackSupport } from "../src/features/library/reader/videoQuality";
 import { ReaderVideoFallback } from "../src/features/library/reader/videoFallback";
 
 function variant(url: string): ReaderMediaVariant {
@@ -53,6 +54,19 @@ it("duplicate events and stale readiness cannot advance another format's fallbac
   expect(fallback.fail(sources, 1, "video")).toEqual({ next: 2, restored: false });
   expect(fallback.fail(sources, 1, "audio")).toBeUndefined();
   expect(fallback.fail(sources, 2, "video")).toEqual({ next: 0, restored: true });
+});
+
+it("prefers a supported encoding and retries within the same frame-rate tier", () => {
+  const av1 = { ...variant("/av1"), qualityLabel: "1080p60", codecs: "av01", mimeType: "video/mp4" };
+  const avc = { ...av1, url: "/avc", qualityLabel: "1080p", fps: 60, codecs: "avc1" };
+  const slower = { ...avc, url: "/30", fps: 30 };
+  const sources = orderByPlaybackSupport([source(av1), source(slower), source(avc)],
+    type => type.includes("avc1") ? "probably" : "");
+  expect(sources.map(item => item.url)).toEqual(["/avc", "/av1", "/30"]);
+  const fallback = new ReaderVideoFallback();
+  expect(fallback.select(sources, 1)).toBe(0);
+  expect(fallback.fail(sources, 0, "video")).toEqual({ next: 1, restored: false });
+  expect(fallback.fail(sources, 1, "video")?.next).toBeNull();
 });
 
 it("resetting for a new article clears failures and never restores the previous article", () => {

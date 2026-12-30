@@ -81,6 +81,19 @@ for (const platform of ["youtube", "bilibili"]) {
   });
 }
 
+it("groups Facebook formats by saved attachment, including multi-video posts", () => {
+  const index = createReaderMediaIndex({
+    platform: "facebook", type: "video",
+    media: [
+      ...["hd.mp4", "sd.mp4", "list.m3u8", "list.mpd"].map(url => ({ resourceId: "0", kind: "video", url })),
+      { resourceId: "1", kind: "video", url: "another.mp4" },
+    ],
+  }, "https://www.facebook.com/reel/101");
+  const videos = index.trailingMedia(new Set());
+  expect(videos.map(video => video.variants.length)).toEqual([4, 1]);
+  expect(index.resourceFor("hd.mp4")).toBe(index.resourceFor("list.mpd"));
+});
+
 it("keeps article media independent even when formats share a thumbnail", () => {
   const index = createReaderMediaIndex({
     parseResult: { ...parseResult, type: "richtext" }, subtitleResult,

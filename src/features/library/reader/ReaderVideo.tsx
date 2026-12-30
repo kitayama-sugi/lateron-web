@@ -27,6 +27,7 @@ import {
   type ReaderMediaResource,
   type ReaderVideoSource,
 } from "./media";
+import { orderByPlaybackSupport, qualityLabel } from "./videoQuality";
 import { ReaderVideoFallback } from "./videoFallback";
 
 
@@ -102,7 +103,12 @@ export function ReaderVideo({
   );
 
   const availableSources = useMemo(
-    () => sources.filter((source) => !source.isExpired),
+    () => {
+      const playable = sources.filter(source => !source.isExpired);
+      if (typeof document === "undefined") return playable;
+      const probe = document.createElement("video");
+      return orderByPlaybackSupport(playable, type => probe.canPlayType(type));
+    },
     [sources],
   );
   const allExpired = sources.length > 0 && availableSources.length === 0;
@@ -143,9 +149,8 @@ export function ReaderVideo({
       setPlaybackRate(video.playbackRate);
     }
   }, []);
-  const changeFormat = useCallback((index: string) => {
-    const variant = formats[Number(index)];
-    const next = availableSources.findIndex(source => source.variant === variant);
+  const changeFormat = useCallback((label: string) => {
+    const next = availableSources.findIndex(source => qualityLabel(source.variant) === label);
     if (next < 0) return false;
     const candidate = fallback.current.select(availableSources, next);
     if (candidate === null) { setPlaybackNotice(m.reader_media_format_unavailable()); return false; }
@@ -153,7 +158,7 @@ export function ReaderVideo({
     setPlaybackNotice("");
     setSourceIndex(candidate);
     return true;
-  }, [availableSources, formats, rememberPosition]);
+  }, [availableSources, rememberPosition]);
 
   const activeSource = availableSources[sourceIndex] ?? availableSources[0];
   const activeUrl = activeSource?.url;

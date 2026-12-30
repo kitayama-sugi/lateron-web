@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import {
   collectInlineMediaUrls,
+  prepareReaderMedia,
   tokenBlocks,
 } from "../src/features/library/reader/markdown";
 import {
@@ -25,6 +26,28 @@ import {
   resolveDirectVideoOpenUrl,
 } from "../src/features/library/reader/ReaderVideo";
 describe("reader media protocol index", () => {
+  it("shows duplicate cover images only in the player while preserving notes and other pictures", () => {
+    const base = "https://example.com/article";
+    const index = createReaderMediaIndex({ kind: "video", media: [
+      { kind: "image", url: "/poster.jpg" },
+      { kind: "image", url: "/diagram.jpg" },
+      { kind: "video", url: "/movie.mp4", thumbnail: "/poster.jpg" },
+    ] }, base);
+    const markdown = "![Cover](/poster.jpg)\n\n## Notes\n\nSee ![detail](/detail.jpg)";
+    const original = tokenBlocks(markdown, base);
+    const { blocks, inlineMediaUrls } = prepareReaderMedia(markdown, index);
+    expect(blocks[0]?.html).toBe("");
+    expect(blocks[0]?.media).toBeUndefined();
+    expect(blocks.findIndex(block => block.heading)).toBe(original.findIndex(block => block.heading));
+    expect(collectReaderLightboxItems(blocks, index, inlineMediaUrls).map(item => item.src)).toEqual([
+      "https://example.com/detail.jpg", "https://example.com/diagram.jpg",
+    ]);
+    const onlyAttachments = prepareReaderMedia("", index);
+    expect(index.trailingMedia(onlyAttachments.inlineMediaUrls).map(item => item.kind)).toEqual(["image", "video"]);
+    const article = createReaderMediaIndex({}, base, "/poster.jpg");
+    expect(prepareReaderMedia(markdown, article).blocks[0]?.media?.kindHint).toBe("image");
+  });
+
   it("normalizes safe media URLs and rejects unsafe schemes or credentials", () => {
     expect(
       normalizeMediaUrl("/media/clip.mp4", "https://example.com/post/1"),

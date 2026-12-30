@@ -18,6 +18,7 @@ export interface ReaderMediaVariant {
   height?: number;
   durationMs?: number;
   bitrate?: number;
+  fps?: number;
   codecs?: string;
   qualityLabel?: string;
   formatId?: string;
@@ -259,6 +260,7 @@ function parseVariant(
     height: asPositiveInt(raw.height),
     durationMs: asPositiveInt(raw.durationMs ?? raw.duration_ms),
     bitrate: asPositiveInt(raw.bitrate),
+    fps: asPositiveInt(Number(raw.fps ?? raw.frameRate ?? raw.frame_rate)),
     codecs: asString(raw.codecs),
     qualityLabel: asString(raw.qualityLabel),
     formatId: asString(raw.formatId ?? raw.itag) ?? (typeof raw.itag === "number" ? String(raw.itag) : undefined),
@@ -622,6 +624,7 @@ function resourceHasInlineUrl(
 
 function publicResources(rows: unknown[], baseUrl: string, singlePlatformVideo: boolean) {
   const resources: ReaderMediaResource[] = [];
+  const groupedVideos = new Map<string, ReaderMediaResource>();
   let platformVideo: ReaderMediaResource | undefined;
 
   for (const row of rows) {
@@ -646,6 +649,18 @@ function publicResources(rows: unknown[], baseUrl: string, singlePlatformVideo: 
       continue;
     }
     const resource = { kind, variants: [variant], thumbnail };
+    const group = asString(row.resourceId);
+    if (!singlePlatformVideo && kind === "video" && group) {
+      const existing = groupedVideos.get(group);
+      if (existing) {
+        existing.variants.push(variant);
+        existing.thumbnail ??= thumbnail;
+      } else {
+        groupedVideos.set(group, resource);
+        resources.push(resource);
+      }
+      continue;
+    }
     if (singlePlatformVideo && (kind === "video" || (kind === "audio" && row.streamType === "audioOnly"))) {
       if (!platformVideo) {
         platformVideo = { kind: "video", variants: [], thumbnail };

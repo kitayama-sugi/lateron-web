@@ -1,5 +1,6 @@
 import Artplayer from "artplayer";
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { qualityLabel } from "./videoQuality";
 import type { ReaderMediaVariant } from "./media";
 import { getLocale } from "../../../lib/i18n";
 import * as m from "../../../paraglide/messages.js";
@@ -72,14 +73,12 @@ export function ReaderArtPlayer({
   videoRef, formats, formatIndex, onFormatChange, subtitles, subtitleId, onSubtitleChange,
 }: Props) {
   const subtitle = subtitles?.find(track => track.id === subtitleId);
-  const formatChoices = useMemo(() => formats.map((variant, index) => ({
-    value: String(index),
-    label: [
-      variant.qualityLabel || (variant.height && `${variant.height}p`),
-      variant.codecs || variant.mimeType || variant.protocol,
-      variant.formatId || index + 1,
-    ].filter(Boolean).join(" · "),
-  })), [formats]);
+  const formatChoices = useMemo(() => {
+    const labels = new Set(formats.map(qualityLabel));
+    return Array.from(labels).flatMap(label => label ? [{ value: label, label }] : []);
+  }, [formats]);
+  const selected = formats[formatIndex];
+  const selectedQuality = selected && qualityLabel(selected);
   const subtitleChoices = useMemo(() => [
     { value: "", label: m.reader_media_subtitles_off() },
     ...(subtitles ?? []).map(track => ({ value: track.id, label: track.label })),
@@ -106,7 +105,7 @@ export function ReaderArtPlayer({
     };
   }, [videoRef]);
 
-  usePlayerMenu(player, "reader-format", m.reader_media_format(), formatChoices, String(formatIndex), onFormatChange);
+  usePlayerMenu(player, "reader-format", m.reader_media_format(), formatChoices, selectedQuality ?? "", onFormatChange);
   usePlayerMenu(player, "reader-subtitles", m.reader_media_subtitles(), subtitleChoices, subtitleId, onSubtitleChange);
 
   useEffect(() => {
