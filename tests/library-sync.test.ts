@@ -1,5 +1,6 @@
+import { formatSentenceTime, sentencePlaybackUrl } from "../src/features/library/sentences";
 import { afterEach, beforeEach, expect, expectTypeOf, test } from "bun:test";
-import { createLibraryLoader, loadLibrary, saveThought, setEntryFlag } from "../src/features/library/api";
+import { createLibraryLoader, loadLibrary, saveThought, setEntryFlag, writeLibraryOperation } from "../src/features/library/api";
 import { setSessionToken } from "../src/features/auth/session";
 import { buildLibraryIndex, filterArticles } from "../src/features/library/model";
 import type { LibraryAnnotation, LibraryEntry, LibrarySnapshot } from "../src/features/library/types";
@@ -165,4 +166,55 @@ test("nested required DTO fields are validated, not asserted from JSON", async (
   }
   response = { ...raw, tags: [{ ...raw.tags[0], created_at: "1700000123" }] };
   await expect(loadLibrary()).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+});
+
+const sentence = {
+  id: "4906971a-93dc-51b8-9469-fd880aa90b4b", startMs: 61234, endMs: 63999,
+  sourceUrl: "https://www.bilibili.com/video/BV17x411w7KC/?p=3&t=9", text: "Hello", translation: "", note: "",
+};
+
+test("reads optional saved sentences and writes flat sentence operations with their stable ID", async () => {
+  const raw = wire();
+  expect((await loadLibrary()).articles[0]!.sentences).toBeUndefined();
+  response = { ...raw, articles: [{ ...raw.articles[0], sentences: [sentence] }] };
+  const saved = (await loadLibrary()).articles[0]!.sentences![0]!;
+  expect(saved).toEqual(sentence);
+  await writeLibraryOperation("entry", { type: "sentencePut", ...saved, note: "Listen again" });
+  await writeLibraryOperation("entry", { type: "sentenceDelete", id: saved.id });
+  expect(calls.slice(-2)).toEqual([
+    { operation: { entry: "entry", time: expect.any(Number), type: "sentencePut", ...sentence, note: "Listen again" } },
+    { operation: { entry: "entry", time: expect.any(Number), type: "sentenceDelete", id: sentence.id } },
+  ]);
+});
+
+test("validates sentence intervals, playback destinations and required fields", async () => {
+  const raw = wire();
+  for (const invalid of [{ startMs: -1 }, { startMs: 0.5 }, { endMs: sentence.startMs },
+    { endMs: Number.MAX_SAFE_INTEGER + 1 }, { id: "unstable" }, { note: null }, { translation: 9 },
+    { sourceUrl: "http://www.youtube.com/watch?v=abcDEF12345" },
+    { sourceUrl: "https://user:pass@www.youtube.com/watch?v=abcDEF12345" }]) {
+    response = { ...raw, articles: [{ ...raw.articles[0], sentences: [{ ...sentence, ...invalid }] }] };
+    await expect(loadLibrary()).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+  }
+});
+
+test("keeps sentences from other HTTPS sources while restricting replay to video pages", async () => {
+  const raw = wire();
+  for (const sourceUrl of ["https://www.youtube.com/redirect?q=elsewhere",
+    "https://www.bilibili.com.evil.test/video/BV17x411w7KC/", "https://other.example:8080/video"]) {
+    const saved = { ...sentence, sourceUrl };
+    response = { ...raw, articles: [{ ...raw.articles[0], sentences: [saved] }] };
+    expect((await loadLibrary()).articles[0]!.sentences).toEqual([saved]);
+    expect(sentencePlaybackUrl(sourceUrl, sentence.startMs)).toBeUndefined();
+  }
+});
+
+test("replays the saved video and part with a whole-second native seek and exact extension cue", () => {
+  expect(sentencePlaybackUrl("https://m.bilibili.com/bangumi/play/ss123", 0)).toBe(
+    "https://www.bilibili.com/bangumi/play/ss123?t=0#lateron-cue=0");
+  expect(formatSentenceTime(sentence.startMs)).toBe("1:01.234");
+  expect(sentencePlaybackUrl(sentence.sourceUrl, sentence.startMs)).toBe(
+    "https://www.bilibili.com/video/BV17x411w7KC/?p=3&t=61#lateron-cue=61234");
+  expect(sentencePlaybackUrl("https://www.youtube.com/watch?v=abcDEF12345&start=99", 999)).toBe(
+    "https://www.youtube.com/watch?v=abcDEF12345&t=0#lateron-cue=999");
 });

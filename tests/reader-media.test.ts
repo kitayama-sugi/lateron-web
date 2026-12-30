@@ -63,7 +63,7 @@ describe("reader media protocol index", () => {
   it("ranks muxed/linked-audio H.264 MP4 above HLS and strips sensitive headers", () => {
     const index = createReaderMediaIndex(
       {
-        platformId: "bilibili",
+        platformId: "generic_web",
         kind: "video",
         media: [
           {
@@ -124,7 +124,7 @@ describe("reader media protocol index", () => {
           },
         ],
       },
-      "https://www.bilibili.com/video/BV1xx411c7mD",
+      "https://example.com/video",
     );
 
     expect(index.resources).toHaveLength(2);
@@ -231,12 +231,14 @@ describe("reader media protocol index", () => {
 
   it("resolves allowlisted platform embeds and rejects untrusted URLs", () => {
     const yt = resolvePlatformEmbed("https://youtu.be/dQw4w9WgXcQ");
-    expect(yt).toBeUndefined();
+    expect(yt?.provider).toBe("youtube");
+    expect(yt?.embedUrl).toContain("https://www.youtube.com/embed/dQw4w9WgXcQ");
 
     const bili = resolvePlatformEmbed(
       "https://www.bilibili.com/video/BV1xx411c7mD?p=2",
     );
-    expect(bili).toBeUndefined();
+    expect(bili?.provider).toBe("bilibili");
+    expect(bili?.embedUrl).toContain("p=2");
 
     const vimeo = resolvePlatformEmbed("https://vimeo.com/123456789");
     expect(vimeo?.provider).toBe("vimeo");

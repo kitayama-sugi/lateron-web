@@ -273,3 +273,35 @@ html:not([data-initial-reader]) .initial-library-loading > .library-reader {
   font-size: 13.5px;
   line-height: 1.6;
 }
+
+.reader-sentences {
+  margin-top: 32px;
+  overflow-wrap: anywhere;
+}
+.reader-sentences ul {
+  padding: 0;
+  list-style: none;
+}
+.reader-sentences li {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.reader-sentences small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.reader-sentences p {
+  margin: 6px 0;
+  white-space: pre-wrap;
+}
+.reader-sentence-actions, .reader-sentences form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.reader-sentences textarea {
+  width: 100%;
+  min-height: 4em;
+}

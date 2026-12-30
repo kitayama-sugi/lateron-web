@@ -3,11 +3,14 @@ import * as m from "../../paraglide/messages.js";
 import type {
   LibraryArticle,
   LibraryFolder,
+  LibrarySentence,
   LibrarySnapshot,
   MarkColor,
   MarkStyle,
   TextBlockAnchor,
 } from "./types";
+
+import { isSentence } from "./sentences";
 
 // The server sends numeric flags and Unix seconds (except edited_micros).
 export interface SyncAnnotationDto {
@@ -57,6 +60,7 @@ export interface SyncArticleDto {
     progress: number;
     updated_at: number;
   };
+  sentences?: LibrarySentence[];
   marks: SyncAnnotationDto[];
   qa?: SyncQaRoundDto[];
 }
@@ -82,6 +86,8 @@ export interface SyncWriteReceiptDto { changed: boolean }
 
 // Only mutations issued by this web client; discriminants constrain each payload.
 export type ArticleMutation =
+  | ({ type: "sentencePut" } & LibrarySentence)
+  | { type: "sentenceDelete"; id: string }
   | { type: "flag"; field: "is_read" | "is_starred" | "is_archived"; value: boolean }
   | { type: "folder"; folder: string | null }
   | { type: "tag"; tag: string; enabled: boolean }
@@ -151,6 +157,7 @@ function isArticle(value: unknown): value is SyncArticleDto {
     isId(content.entry_id) && isId(content.body_key) && typeof content.result_json === "string" &&
     (note === undefined || (isRecord(note) && isId(note.entry_id) && typeof note.body === "string" && isNumber(note.edited_micros))) &&
     (position === undefined || (isRecord(position) && isId(position.entry_id) && typeof position.position_json === "string" && isNumber(position.progress) && isNumber(position.updated_at))) &&
+    (value.sentences === undefined || (Array.isArray(value.sentences) && value.sentences.every(isSentence))) &&
     Array.isArray(value.marks) && value.marks.every(isAnnotation) &&
     (value.qa === undefined || (Array.isArray(value.qa) && value.qa.every(isQaRound)));
 }
@@ -219,6 +226,8 @@ function normalizeArticle(raw: SyncArticleDto): LibraryArticle {
     content: { entryId: content.entry_id, bodyKey: content.body_key, resultJson: content.result_json },
     ...(note ? { note: { entryId: note.entry_id, body: note.body, editedAtMicros: note.edited_micros } } : {}),
     ...(position ? { position: { entryId: position.entry_id, positionJson: position.position_json, progress: position.progress, updatedAtSeconds: position.updated_at } } : {}),
+    ...(raw.sentences ? { sentences: raw.sentences.map(({ id, startMs, endMs, text, sourceUrl, translation, note }) =>
+      ({ id, startMs, endMs, text, sourceUrl, translation, note })) } : {}),
     marks: raw.marks.map((mark) => ({
       id: mark.id,
       entryId: mark.entry_id,

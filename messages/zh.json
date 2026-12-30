@@ -1,4 +1,6 @@
 {
+  "reader_official_player": "官方播放器",
+  "reader_official_player_notice": "使用平台官方播放器。无法播放或需要登录时，请打开原站。",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "brand_home_aria": "Lateron 首页",
   "theme_mode_system": "跟随系统",
@@ -542,6 +544,10 @@
   "reader_media_lightbox_download": "下载图片",
   "reader_media_lightbox_open_original": "在新标签页打开",
   "reader_media_lightbox_view": "全屏查看图片",
+  "reader_sentences": "已收藏的原句",
+  "reader_sentence_replay": "回听原句",
+  "reader_sentence_note": "原句笔记",
+  "reader_sentence_edit_note": "编辑笔记",
   "reader_body_loading": "正在加载正文…",
   "reader_body_load_failed": "正文加载失败",
   "checkout_title": "会员与点数",

@@ -48,7 +48,18 @@ export interface LibraryQaRound {
   editedAtMicros: number;
 }
 
+export interface LibrarySentence {
+  id: string;
+  startMs: number;
+  endMs: number;
+  text: string;
+  sourceUrl: string;
+  translation: string;
+  note: string;
+}
+
 export interface LibraryArticle {
+  sentences?: LibrarySentence[];
   entry: LibraryEntry;
   content: { entryId?: string; bodyKey: string; resultJson: string };
   note?: { entryId?: string; body: string; editedAtMicros: number };

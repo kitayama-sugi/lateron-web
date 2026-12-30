@@ -11,9 +11,15 @@ import {
 import { ReaderLivePhoto } from "./ReaderLivePhoto";
 import { ReaderVideo } from "./ReaderVideo";
 import { ReaderEpisodeVideo } from "./ReaderEpisodeVideo";
+import {
+  ReaderOfficialVideo,
+  type OfficialReplay,
+} from "./ReaderOfficialVideo";
 import { sessionRevision, useVerifiedUserId } from "../../auth/session";
 
 interface ReaderMediaSectionProps {
+  metadata?: Record<string, unknown>;
+  replay?: OfficialReplay;
   mediaIndex: ReaderMediaIndex;
   inlineUrls: ReadonlySet<string>;
   hasInlineVideo?: boolean;
@@ -31,7 +37,9 @@ function isGalleryEligible(item: ReaderMediaResource): boolean {
   return false;
 }
 
-function groupMediaSegments(items: readonly ReaderMediaResource[]): MediaSegment[] {
+function groupMediaSegments(
+  items: readonly ReaderMediaResource[],
+): MediaSegment[] {
   const segments: MediaSegment[] = [];
   let pendingGallery: ReaderMediaResource[] = [];
 
@@ -68,7 +76,9 @@ function ReaderStaticImage({
   const primary = media.variants[0];
   if (!primary) return null;
   const hasDimensions = Boolean(primary.width && primary.height);
-  const aspectRatio = hasDimensions ? resolveAspectRatio(media, 4 / 3) : undefined;
+  const aspectRatio = hasDimensions
+    ? resolveAspectRatio(media, 4 / 3)
+    : undefined;
   const clickable = Boolean(onOpenLightbox);
   return (
     <figure
@@ -143,6 +153,8 @@ function ReaderAudioCard({
 }
 
 export function ReaderMediaSection({
+  metadata,
+  replay,
   mediaIndex,
   inlineUrls,
   hasInlineVideo,
@@ -160,6 +172,15 @@ export function ReaderMediaSection({
   );
 
   const segments = useMemo(() => groupMediaSegments(trailing), [trailing]);
+  if (mediaIndex.officialPlayback)
+    return (
+      <ReaderOfficialVideo
+        key={mediaIndex.canonicalUrl}
+        mediaIndex={mediaIndex}
+        metadata={metadata}
+        replay={replay}
+      />
+    );
   if (mediaIndex.playlist) {
     return (
       <section className="reader-media-section" data-reader-media="section">
@@ -185,7 +206,11 @@ export function ReaderMediaSection({
 
   if (segments.length === 0 && !showFallbackEmbed) return null;
 
-  const renderItem = (item: ReaderMediaResource, key: string, compact = false) => {
+  const renderItem = (
+    item: ReaderMediaResource,
+    key: string,
+    compact = false,
+  ) => {
     if (item.kind === "livePhoto") {
       const liveData = mediaIndex.resolveLivePhoto(item);
       if (liveData) {

@@ -1,4 +1,6 @@
 {
+  "reader_official_player": "Official player",
+  "reader_official_player_notice": "Playback uses the official platform player. If playback is blocked or requires sign-in, open the original page.",
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "brand_home_aria": "Lateron Home",
   "theme_mode_system": "System",
@@ -542,6 +544,10 @@
   "reader_media_lightbox_download": "Download image",
   "reader_media_lightbox_open_original": "Open in new tab",
   "reader_media_lightbox_view": "View image fullscreen",
+  "reader_sentences": "Saved sentences",
+  "reader_sentence_replay": "Replay sentence",
+  "reader_sentence_note": "Sentence note",
+  "reader_sentence_edit_note": "Edit note",
   "reader_body_loading": "Loading article…",
   "reader_body_load_failed": "Couldn't load article content",
   "checkout_title": "Membership & credits",

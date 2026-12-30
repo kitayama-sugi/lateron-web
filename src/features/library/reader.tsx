@@ -49,6 +49,7 @@ import {
   type SelectionSource,
 } from "./useReaderSelection";
 import { ReaderPanel } from "./reader/ReaderPanel";
+import { SavedSentences } from "./reader/SavedSentences";
 import { Composer } from "./reader/Composer";
 import { prepareReaderMedia } from "./reader/markdown";
 import {
@@ -189,6 +190,12 @@ export function LibraryReader({
   const clearSelectionRef = useRef<() => void>(() => {});
   const [busy, setBusy] = useState(false);
   const [writeError, setWriteError] = useState<unknown>();
+  const [officialReplay, setOfficialReplay] = useState<{
+    sourceUrl: string;
+    startMs: number;
+    revision: number;
+  }>();
+  useEffect(() => setOfficialReplay(undefined), [article.entry.id]);
 
   useEffect(() => {
     mounted.current = true;
@@ -267,10 +274,19 @@ export function LibraryReader({
     () => mediaIndex.displayMarkdown(body.markdown),
     [body.markdown, mediaIndex],
   );
-  const contentHtml = mediaIndex.platformId === "facebook" && typeof article.metadata.contentHtml === "string"
-    ? article.metadata.contentHtml : undefined;
+  const contentHtml =
+    mediaIndex.platformId === "facebook" &&
+    typeof article.metadata.contentHtml === "string"
+      ? article.metadata.contentHtml
+      : undefined;
   const { blocks, inlineMediaUrls } = useMemo(
-    () => prepareReaderMedia(displayMarkdown, mediaIndex, article.entry.kind, contentHtml),
+    () =>
+      prepareReaderMedia(
+        displayMarkdown,
+        mediaIndex,
+        article.entry.kind,
+        contentHtml,
+      ),
     [displayMarkdown, mediaIndex, article.entry.kind, contentHtml],
   );
   const lightboxItems = useMemo(
@@ -375,7 +391,13 @@ export function LibraryReader({
   const handleContentTap = useCallback(
     (clientX: number, clientY: number) => {
       const root = contentRef.current;
-      if (!root || composer !== null || aiOpen || preferencesOpen || lightbox !== null)
+      if (
+        !root ||
+        composer !== null ||
+        aiOpen ||
+        preferencesOpen ||
+        lightbox !== null
+      )
         return false;
       const interactiveMarks = effectiveMarks.filter(
         (mark) => mark.hasHighlight || Boolean(mark.note?.trim()),
@@ -771,6 +793,15 @@ export function LibraryReader({
               bodyError
             ) : (
               <>
+                {mediaIndex.officialPlayback && (
+                  <ReaderMediaSection
+                    metadata={article.metadata}
+                    replay={officialReplay}
+                    mediaIndex={mediaIndex}
+                    inlineUrls={inlineMediaUrls}
+                    entryKind={article.entry.kind}
+                  />
+                )}
                 <ReaderMarkdown
                   markdownRef={markdownRef}
                   blocks={blocks}
@@ -780,14 +811,39 @@ export function LibraryReader({
                   mediaIndex={mediaIndex}
                   onOpenLightbox={openLightbox}
                 />
-                <ReaderMediaSection
-                  mediaIndex={mediaIndex}
-                  inlineUrls={inlineMediaUrls}
-                  hasInlineVideo={blocks.some(block => block.media?.kindHint === "video")}
-                  entryKind={article.entry.kind}
-                  onOpenLightbox={openLightbox}
-                />
+                {!mediaIndex.officialPlayback && (
+                  <ReaderMediaSection
+                    metadata={article.metadata}
+                    replay={officialReplay}
+                    mediaIndex={mediaIndex}
+                    inlineUrls={inlineMediaUrls}
+                    hasInlineVideo={blocks.some(
+                      (block) => block.media?.kindHint === "video",
+                    )}
+                    entryKind={article.entry.kind}
+                    onOpenLightbox={openLightbox}
+                  />
+                )}
               </>
+            )}
+            {!!article.sentences?.length && (
+              <SavedSentences
+                key={article.entry.id}
+                entry={article.entry.id}
+                sentences={article.sentences}
+                busy={busy}
+                performWrite={performWrite}
+                onReplay={
+                  mediaIndex.officialPlayback
+                    ? (sentence) =>
+                        setOfficialReplay((current) => ({
+                          sourceUrl: sentence.sourceUrl,
+                          startMs: sentence.startMs,
+                          revision: (current?.revision || 0) + 1,
+                        }))
+                    : undefined
+                }
+              />
             )}
           </article>
           {selectionVisuals &&
