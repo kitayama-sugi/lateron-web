@@ -48,7 +48,21 @@ export interface LibraryQaRound {
   editedAtMicros: number;
 }
 
+export interface LibraryVideoWord {
+  id: string;
+  sourceUrl: string;
+  word: string;
+  meaning: string;
+  anchor: { startMs: number; endMs: number; text: string };
+  trackId?: string;
+  translation?: string;
+  onBoard?: boolean;
+}
+
 export interface LibrarySentence {
+  trackId?: string;
+  kind?: "quote" | "note";
+  onBoard?: boolean;
   id: string;
   startMs: number;
   endMs: number;
@@ -60,6 +74,7 @@ export interface LibrarySentence {
 
 export interface LibraryArticle {
   sentences?: LibrarySentence[];
+  videoWords?: LibraryVideoWord[];
   entry: LibraryEntry;
   content: { entryId?: string; bodyKey: string; resultJson: string };
   note?: { entryId?: string; body: string; editedAtMicros: number };

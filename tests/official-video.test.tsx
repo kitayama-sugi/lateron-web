@@ -50,7 +50,8 @@ it("rejects wrong hosts, credentials, ports and platform mismatches", () => {
 it("renders an official iframe and origin fallback, never a custom video or audio element", () => {
   const sourceUrl = "https://www.youtube.com/watch?v=abcDEF12345";
   const index = createReaderMediaIndex(
-    { platform: "youtube", type: "video", media: [] },
+    { platform: "youtube", type: "video", media: [], sourceUrl,
+      video: { version: 1, platform: "youtube", sourceUrl, identity: { videoId: "abcDEF12345" }, chapters: [] } },
     sourceUrl,
   );
   const html = renderToStaticMarkup(<ReaderOfficialVideo mediaIndex={index} />);

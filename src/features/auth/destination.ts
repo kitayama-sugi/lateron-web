@@ -4,11 +4,15 @@ export type Checkout = {
   plan?: "pro" | "credits";
   pack?: "small" | "medium" | "large";
 };
-export type AuthSearch = Checkout & {
-  extensionCode?: string;
+export type LibrarySearch = {
   read?: string;
-  next?: "account" | "checkout";
+  view?: "whiteboard" | "reader";
 };
+export type AuthSearch = Checkout &
+  LibrarySearch & {
+    extensionCode?: string;
+    next?: "account" | "checkout";
+  };
 
 export function checkoutSearch(search: Record<string, unknown>): Checkout {
   if (search.plan === "pro") return { plan: "pro" };
@@ -19,12 +23,12 @@ export function checkoutSearch(search: Record<string, unknown>): Checkout {
     : { plan: "credits" };
 }
 
-export function librarySearch({ read }: Record<string, unknown>): {
-  read?: string;
-} {
-  return typeof read === "string" && read.length > 0 && read.length <= 128
-    ? { read }
-    : {};
+export function librarySearch({
+  read,
+  view,
+}: Record<string, unknown>): LibrarySearch {
+  if (typeof read !== "string" || !read.length || read.length > 128) return {};
+  return view === "whiteboard" || view === "reader" ? { read, view } : { read };
 }
 
 // Only forward parameters belonging to one known route, never a supplied URL.

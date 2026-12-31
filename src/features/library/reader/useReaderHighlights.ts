@@ -6,11 +6,13 @@ import {
   useState,
   type RefObject,
 } from "react";
-import {
-  removeHighlight,
-  saveHighlight,
-} from "../api";
-import type { TextBlockAnchor, LibraryAnnotation, MarkColor, MarkStyle } from "../types";
+import type { WriteReaderEdit } from "./edits";
+import type {
+  TextBlockAnchor,
+  LibraryAnnotation,
+  MarkColor,
+  MarkStyle,
+} from "../types";
 import { matchesAnnotation } from "../selection/marks";
 import { getSessionToken } from "../../auth/session";
 import type { CustomSelectionPayload } from "../useReaderSelection";
@@ -22,6 +24,8 @@ import {
 
 export function useReaderHighlights({
   entryId,
+  localOnly,
+  writeEdit,
   marks,
   selection,
   selectionKey,
@@ -31,19 +35,21 @@ export function useReaderHighlights({
   mounted,
 }: {
   entryId: string;
+  localOnly: boolean;
+  writeEdit: WriteReaderEdit;
   marks: LibraryAnnotation[];
   selection: CustomSelectionPayload | undefined;
   selectionKey: string;
-  onChanged: () => void;
+  onChanged?: () => void;
   setWriteError: (failure: unknown) => void;
   clearSelectionRef: RefObject<() => void>;
   mounted: RefObject<boolean>;
 }) {
   const [selectionColor, setSelectionColor] = useState<MarkColor>(() =>
-    readStoredHighlightColor(),
+    localOnly ? "purple" : readStoredHighlightColor(),
   );
   const [selectionStyle, setSelectionStyle] = useState<MarkStyle>(() =>
-    readStoredHighlightStyle(),
+    localOnly ? "background" : readStoredHighlightStyle(),
   );
   const [optimisticHighlight, setOptimisticHighlight] = useState<{
     key: string;
@@ -76,15 +82,15 @@ export function useReaderHighlights({
   const performHighlightWrite = useCallback(
     (operation: () => Promise<unknown>) => {
       const seq = ++highlightWriteSeq.current;
-      const token = getSessionToken();
+      const token = localOnly ? null : getSessionToken();
       highlightPendingCount.current += 1;
       setWriteError(undefined);
       const task = highlightQueue.current.then(async () => {
         try {
-          if (!token || token !== getSessionToken()) return false;
+          if (!localOnly && (!token || token !== getSessionToken()))
+            return false;
           await operation();
-          if (!mounted.current) return true;
-          onChanged();
+          onChanged?.();
           return true;
         } catch (failure) {
           if (mounted.current) setWriteError(failure);
@@ -105,7 +111,7 @@ export function useReaderHighlights({
         isLatest: seq === highlightWriteSeq.current,
       }));
     },
-    [mounted, onChanged, setWriteError],
+    [localOnly, mounted, onChanged, setWriteError],
   );
 
   const effectiveMarks = useMemo(() => {
@@ -180,7 +186,7 @@ export function useReaderHighlights({
       };
       setOptimisticHighlight(nextOptimistic);
       const { ok, isLatest } = await performHighlightWrite(() =>
-        removeHighlight(entryId, quote, anchors),
+        writeEdit(entryId, { type: "unhighlight", quote, anchors }),
       );
       if (!ok) {
         if (mounted.current && isLatest) setOptimisticHighlight(null);
@@ -194,7 +200,7 @@ export function useReaderHighlights({
 
     const color = selectionColor;
     const style = selectionStyle;
-    writeStoredHighlightPref(color, style);
+    if (!localOnly) writeStoredHighlightPref(color, style);
     setOptimisticHighlight({
       key,
       quote,
@@ -204,7 +210,7 @@ export function useReaderHighlights({
       style,
     });
     const { ok, isLatest } = await performHighlightWrite(() =>
-      saveHighlight(entryId, quote, anchors, color, style),
+      writeEdit(entryId, { type: "highlight", quote, anchors, color, style }),
     );
     if (!ok && mounted.current && isLatest) {
       setOptimisticHighlight(null);
@@ -217,7 +223,7 @@ export function useReaderHighlights({
   ) {
     setSelectionColor(nextColor);
     setSelectionStyle(nextStyle);
-    writeStoredHighlightPref(nextColor, nextStyle);
+    if (!localOnly) writeStoredHighlightPref(nextColor, nextStyle);
     if (!selection) return;
     if (
       isSelectionHighlighted &&
@@ -236,7 +242,13 @@ export function useReaderHighlights({
       style: nextStyle,
     });
     const { ok, isLatest } = await performHighlightWrite(() =>
-      saveHighlight(entryId, quote, anchors, nextColor, nextStyle),
+      writeEdit(entryId, {
+        type: "highlight",
+        quote,
+        anchors,
+        color: nextColor,
+        style: nextStyle,
+      }),
     );
     if (!ok && mounted.current && isLatest) {
       setOptimisticHighlight(null);

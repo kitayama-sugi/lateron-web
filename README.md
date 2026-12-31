@@ -19,6 +19,8 @@ bun scripts/check-library.ts
 
 浏览器 API base 固定为同源 `/api`，没有 `VITE_API_BASE_URL` 开关；生产 API 地址由反向代理配置，避免把 Bearer、密码或授权操作发往错误来源。不要把服务端密钥放入任何 `VITE_*` 变量。仅在开发时，`VITE_LIBRARY_PREVIEW=1 bun run dev` 可让未登录用户查看示例内容库。浏览器回归脚本使用本地构建和模拟数据，默认启动 `google-chrome`，可通过 `CHROME_BIN` 指定路径。
 
+登录页的「免登录体验阅读与白板」链接进入 `/zh/preview` 或 `/en/preview`。选择 YouTube 或哔哩哔哩示例后，可以在阅读页划线并进入白板。示例笔记和白板布局保存在当前浏览器，游客的 AI 追问显示示例回答。
+
 测试服务器构建使用 `VITE_WEBSITE_ORIGIN=https://whispera.ink bun run build`，使条款/隐私/定价链接返回测试官网；未设置则生产构建仍指向 `https://lateron.app`。只允许不含凭据、路径、查询和片段的 HTTPS origin（开发模式额外允许回环 HTTP）。这个变量不改变同源 API，也不用于存放任何密钥。
 
 ## 内容同步
@@ -37,7 +39,7 @@ bun scripts/check-library.ts
 
 YouTube 和哔哩哔哩用于字幕学习：插件只保存标题、来源、字幕时间轴及句子收藏，阅读器一律使用平台官方嵌入播放器，不使用旧记录中的视频直链。字幕正文保留在阅读内容中，可选词翻译、划线或记录笔记；收藏句子的「回听原句」可在官方播放器跳转到起始时间。B 站多 P 和番剧分别使用官方参数 `p`、`episodeId`，回听使用 `t`。其他平台的媒体播放不变。
 
-选集使用保存的 `parseResult.playlist` 和官方播放器，不需要插件取流。字幕正文属于保存时的那一集，不会冒充新集字幕；在对应详情页收藏或更新可保存该集字幕。已保存字幕可离线阅读，官方视频播放需要联网，源站的禁止嵌入、登录、会员和地域限制仍然有效，遇到限制可打开原站。
+选集使用当前记录顶层的 `playlist` 和官方播放器，不需要插件取流。字幕正文属于保存时的那一集，不会冒充新集字幕；在对应详情页收藏或更新可保存该集字幕。已保存字幕可离线阅读，官方视频播放需要联网，源站的禁止嵌入、登录、会员和地域限制仍然有效，遇到限制可打开原站。
 
 ## 页面与会话
 
@@ -48,7 +50,7 @@ YouTube 和哔哩哔哩用于字幕学习：插件只保存标题、来源、字
 
 ## 发布
 
-只发布最新构建的 `dist/client/` 内容到 `/srv/lateron/web`，无需启动 Node SSR 或发布 `dist/server`。`bun run check:static` 检查全部 21 个无前缀/中文/英文路由及 HTML 直接引用的静态资源，构建缺页时停止发布。`vite preview` 仅用于本地检查，不作为生产服务器。
+只发布最新构建的 `dist/client/` 内容到 `/srv/lateron/web`，无需启动 Node SSR 或发布 `dist/server`。`bun run check:static` 检查全部 24 个无前缀/中文/英文路由及 HTML 直接引用的静态资源，构建缺页时停止发布。`vite preview` 仅用于本地检查，不作为生产服务器。
 
 反向代理由 `../lateron-server/deploy/Caddyfile` 管理，重装服务器时必须核对实际配置而不是依赖旧机器状态：
 
@@ -65,6 +67,14 @@ YouTube 和哔哩哔哩用于字幕学习：插件只保存标题、来源、字
 3. 同源 `GET /api/v1/pricing` 应返回 `{ data: ... }` JSON；未登录 `POST /api/v1/account/library/sync/exchange`（带 sync version 1、body `{ "reader": true }`）应返回 401 JSON，不是 SPA 200。
 4. 测试账号登录须收到 `set-auth-token`；插件授权须明确点击允许后才能领取独立会话。验证两窗口同步、断网重连、空库、退出后不再显示私有内容。不要把测试凭据或响应 token 记录到部署日志。
 5. 用不存在的 `/assets/missing.js` 验证 404；用实际哈希资源验证 MIME/cache header；确认 SSE `Content-Type: text/event-stream` 并能及时收到 `event: update`。
+## 视频收藏与白板
+
+YouTube 和哔哩哔哩收藏只接受 `video.version === 1` 且平台、规范来源地址与条目匹配的记录。章节只取 `video.chapters`，字幕只取同一来源的顶层 `subtitleResult`，时间笔记由 `sentences[].kind` 标识。旧视频从同步快照中跳过，不迁移或改写，不影响普通文章。
+
+打开 `?read=<条目 ID>` 时，可官方嵌入的 YouTube 和哔哩哔哩视频默认显示该条目的白板。选择「返回阅读」可切换至 `view=reader`，普通文章仍默认进入阅读器。视频仅使用已同步的播放进度，阅读正文不会覆盖它。
+
+白板直接读取当前收藏的封面、章节、时间笔记、摘录、生词和已保存的视频导读或回答，不依赖 `onBoard`。整条字幕轨道留在字幕抽屉，目录不生成其他集的卡片。拖动、收起和连线沿用当前浏览器按账号和条目隔离的布局，不修改源记录。
+
 ## Reader video regression tests
 
 `bun run test:browser` runs the real reader/player with local synthetic video

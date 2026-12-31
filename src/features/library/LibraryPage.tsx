@@ -1,6 +1,7 @@
+import { readSavedVideo } from "./saved-video";
 import { ReaderLoadingSkeleton } from "./reader/ReaderLoadingSkeleton";
 import { X } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   LibraryPreferencesModal,
   SignOutConfirmModal,
@@ -28,18 +29,19 @@ import {
 } from "./page/LibraryTaxonomy";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 
-const LibraryReader = lazy(async () => ({
-  default: (await import("./reader")).LibraryReader,
-}));
+import { officialVideoEmbed } from "./reader/official-video";
+import { ReadingEntry } from "./ReadingEntry";
 
 export function LibraryPage({
   token,
   read,
+  whiteboard,
   onRead,
 }: {
   token: string | null;
   read?: string;
-  onRead: (id: string | undefined) => void;
+  whiteboard?: boolean;
+  onRead: (id: string | undefined, whiteboard?: boolean) => void;
 }) {
   const { email, planIsPaid, planLabel, planExpiresAt, logout } =
     useLibraryAccount(token);
@@ -190,24 +192,29 @@ export function LibraryPage({
   if (selected) {
     return (
       <>
-        <Suspense fallback={<ReaderLoadingSkeleton />}>
-          <LibraryReader
-            key={selected.entry.id}
-            article={selected}
-            refreshNotice={refreshNotice}
-            folders={index.articleFolders.get(selected.entry.id) ?? []}
-            tags={index.articleTags.get(selected.entry.id) ?? []}
-            allFolders={index.folders}
-            allTags={index.tags}
-            prevArticle={prevArticle}
-            nextArticle={nextArticle}
-            preferencesOpen={preferencesOpen}
-            onOpenPreferences={openPreferences}
-            onSelectArticle={onRead}
-            onBack={() => onRead(undefined)}
-            onChanged={scheduleRefresh}
-          />
-        </Suspense>
+        <ReadingEntry
+          key={selected.entry.id}
+          article={selected}
+          whiteboard={
+            whiteboard ??
+            (selected.entry.kind === "video" &&
+              !!readSavedVideo(selected.metadata, selected.entry.canonicalUrl) &&
+              !!officialVideoEmbed(selected.entry.canonicalUrl))
+          }
+          onWhiteboard={(open) => onRead(selected.entry.id, open)}
+          refreshNotice={refreshNotice}
+          folders={index.articleFolders.get(selected.entry.id) ?? []}
+          tags={index.articleTags.get(selected.entry.id) ?? []}
+          allFolders={index.folders}
+          allTags={index.tags}
+          prevArticle={prevArticle}
+          nextArticle={nextArticle}
+          preferencesOpen={preferencesOpen}
+          onOpenPreferences={openPreferences}
+          onSelectArticle={onRead}
+          onBack={() => onRead(undefined)}
+          onChanged={scheduleRefresh}
+        />
         {preferencesModal}
       </>
     );

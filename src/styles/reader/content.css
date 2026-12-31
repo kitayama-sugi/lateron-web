@@ -63,6 +63,9 @@
   font-size: 15px;
   line-height: 1.7;
 }
+.selection-action-row.is-local {
+  grid-template-columns: repeat(3, minmax(54px, 1fr));
+}
 .reader-markdown {
   position: relative;
   isolation: isolate;

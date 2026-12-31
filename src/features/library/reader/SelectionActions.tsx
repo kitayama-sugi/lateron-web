@@ -38,6 +38,7 @@ export function SelectionActions({
   activeHighlightStyle,
   copiedSelection,
   translator,
+  enableAi,
   openThoughtComposer,
   openAiPanel,
   onOpenPreferences,
@@ -54,6 +55,7 @@ export function SelectionActions({
   activeHighlightStyle: MarkStyle;
   copiedSelection: boolean;
   translator: ReturnType<typeof useSelectionTranslation>;
+  enableAi: boolean;
   openThoughtComposer: (prefill?: string) => void;
   openAiPanel: (quote?: string) => void;
   onOpenPreferences?: (tab?: PreferencesTab) => void;
@@ -107,7 +109,11 @@ export function SelectionActions({
             </span>
           </button>
         )}
-        <div className="selection-action-row">
+        <div
+          className={
+            enableAi ? "selection-action-row" : "selection-action-row is-local"
+          }
+        >
           <button
             type="button"
             className={`selection-action-btn ${isSelectionHighlighted ? "is-destructive" : ""}`}
@@ -132,23 +138,27 @@ export function SelectionActions({
             <MessageSquareText size={16} aria-hidden="true" />
             <span>{m.reader_thought()}</span>
           </button>
-          <button
-            type="button"
-            className="selection-action-btn"
-            onClick={() => openAiPanel(quote)}
-          >
-            <Sparkles size={16} aria-hidden="true" />
-            <span>{m.reader_ai()}</span>
-          </button>
-          <button
-            type="button"
-            className={`selection-action-btn ${translation.open ? "is-active" : ""}`}
-            aria-pressed={translation.open}
-            onClick={toggleTranslationCard}
-          >
-            <Languages size={16} aria-hidden="true" />
-            <span>{m.reader_translate()}</span>
-          </button>
+          {enableAi && (
+            <>
+              <button
+                type="button"
+                className="selection-action-btn"
+                onClick={() => openAiPanel(quote)}
+              >
+                <Sparkles size={16} aria-hidden="true" />
+                <span>{m.reader_ai()}</span>
+              </button>
+              <button
+                type="button"
+                className={`selection-action-btn ${translation.open ? "is-active" : ""}`}
+                aria-pressed={translation.open}
+                onClick={toggleTranslationCard}
+              >
+                <Languages size={16} aria-hidden="true" />
+                <span>{m.reader_translate()}</span>
+              </button>
+            </>
+          )}
           <button
             type="button"
             className={`selection-action-btn ${copiedSelection ? "is-active" : ""}`}

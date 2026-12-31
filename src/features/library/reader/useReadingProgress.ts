@@ -8,6 +8,7 @@ export function useReadingProgress({
   savedProgress,
   blocks,
   ready = true,
+  sync = true,
   scrollRef,
   markdownRef,
   mounted,
@@ -17,6 +18,7 @@ export function useReadingProgress({
   savedProgress: number | undefined;
   blocks: readonly { html: string }[];
   ready?: boolean;
+  sync?: boolean;
   scrollRef: RefObject<HTMLDivElement | null>;
   markdownRef: RefObject<HTMLDivElement | null>;
   mounted: RefObject<boolean>;
@@ -43,7 +45,7 @@ export function useReadingProgress({
     const computeReveal = (top: number) =>
       Math.max(0, Math.min(1, (top - 32) / 104));
     setTitleReveal(computeReveal(scroll.scrollTop));
-    const token = getSessionToken();
+    const token = sync ? getSessionToken() : null;
     // The direct block elements are stable until the Markdown changes.
     const blockNodes = markdownRef.current?.querySelectorAll<HTMLElement>(
       ":scope > [data-reader-block]",
@@ -112,6 +114,7 @@ export function useReadingProgress({
       const progress =
         maxScroll === 0 ? 1 : Math.max(0, Math.min(1, currentTop / maxScroll));
       setScrollProgress(progress);
+      if (!token) return;
       pending = progress;
       window.clearTimeout(timer);
       timer = window.setTimeout(flush, 800);
@@ -125,7 +128,16 @@ export function useReadingProgress({
       document.removeEventListener("visibilitychange", onVisibility);
       flush();
     };
-  }, [entryId, blocks, ready, scrollRef, markdownRef, mounted, setWriteError]);
+  }, [
+    entryId,
+    blocks,
+    ready,
+    sync,
+    scrollRef,
+    markdownRef,
+    mounted,
+    setWriteError,
+  ]);
 
   return {
     scrollProgress,

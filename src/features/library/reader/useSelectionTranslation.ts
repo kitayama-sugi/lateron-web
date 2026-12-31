@@ -33,6 +33,7 @@ export function useSelectionTranslation(
   selectionKey: string,
   articleTitle: string,
   writeClipboardText: (text: string) => Promise<boolean>,
+  enabled = true,
 ) {
   const [translationPref, setTranslationPref] =
     useState<TranslationTargetLanguage>(() => readStoredTranslationLanguage());
@@ -127,7 +128,7 @@ export function useSelectionTranslation(
   const startTranslation = useCallback(
     async (quote: string, targetCode?: ResolvedTranslationLanguage) => {
       const trimmed = quote.trim();
-      if (!trimmed) return;
+      if (!enabled || !trimmed) return;
       abortTranslation();
       const defaultOption = resolveTranslationLanguage(
         translationPref,
@@ -227,11 +228,11 @@ export function useSelectionTranslation(
         }
       }
     },
-    [abortTranslation, articleTitle, translationPref],
+    [abortTranslation, articleTitle, enabled, translationPref],
   );
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (!enabled || typeof window === "undefined") return;
     const onAiConfigChange = () => {
       if (
         translation.open &&
@@ -247,6 +248,7 @@ export function useSelectionTranslation(
       window.removeEventListener(AI_CONFIG_CHANGE_EVENT, onAiConfigChange);
     };
   }, [
+    enabled,
     selection,
     startTranslation,
     translation.open,

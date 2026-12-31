@@ -2,6 +2,7 @@ import { Minus, Plus } from "lucide-react";
 import { useState, useCallback, type ReactNode } from "react";
 import * as m from "../../paraglide/messages.js";
 import {
+  DEFAULT_APPEARANCE,
   MIN_FONT_SIZE,
   MAX_FONT_SIZE,
   readStoredAppearance,
@@ -9,15 +10,17 @@ import {
   type ReaderAppearance,
 } from "./preferences";
 
-export function useReadingAppearance() {
-  const [appearance, setAppearance] = useState(readStoredAppearance);
+export function useReadingAppearance(persist = true) {
+  const [appearance, setAppearance] = useState(() =>
+    persist ? readStoredAppearance() : DEFAULT_APPEARANCE,
+  );
   const updateAppearance = useCallback(
     (updater: (prev: ReaderAppearance) => ReaderAppearance) => {
       const next = updater(appearance);
-      writeStoredAppearance(next);
+      if (persist) writeStoredAppearance(next);
       setAppearance(next);
     },
-    [appearance],
+    [appearance, persist],
   );
   return { appearance, updateAppearance };
 }

@@ -12,14 +12,16 @@ const subtitleResult = {
 };
 
 for (const platform of ["youtube", "bilibili"]) {
-  it(`${platform} uses official playback for both new and old saved videos and keeps transcript text selectable`, async () => {
+  it(`${platform} uses official playback for v1 videos only and keeps transcript text selectable`, async () => {
     const url =
       platform === "youtube"
         ? sourceUrl
-        : "https://www.bilibili.com/video/BV17x411w7KC/?p=2";
+        : "https://www.bilibili.com/video/BV17x411w7KC?p=2";
+    const video = { version: 1, platform, sourceUrl: url, chapters: [],
+      identity: platform === "youtube" ? { videoId: "abcDEF12345" } : { bvid: "BV17x411w7KC", part: 2 } };
     const index = createReaderMediaIndex(
       {
-        platform,
+        platform, video,
         type: "video",
         sourceUrl: url,
         media: [{ kind: "video", url: "https://cdn.test/legacy.mp4" }],
@@ -35,12 +37,19 @@ for (const platform of ["youtube", "bilibili"]) {
     expect(
       await loadSubtitleVtt(index.resources[0]!.subtitles![0]!, signal),
     ).toContain("00:00:01.500 --> 00:00:02.500");
-    expect(
-      createReaderMediaIndex(
-        { platform, type: "video", media: [], sourceUrl: url },
-        url,
-      ).officialPlayback,
-    ).toBe(true);
+    for (const invalid of [undefined, { ...video, version: 0 }, { ...video, platform: "other" },
+      { ...video, identity: null }, { ...video, sourceUrl: url + "&t=2" },
+      { ...video, chapters: [{ startSec: 2, title: "Old" }] }]) {
+      const old = createReaderMediaIndex({ platform, type: "video", sourceUrl: url,
+        video: invalid, media: [{ kind: "video", url: "https://cdn.test/legacy.mp4" }], subtitleResult }, url);
+      expect(old.officialPlayback).toBe(false);
+      expect(old.resources).toEqual([]);
+      expect(old.subtitles).toEqual([]);
+    }
+    const mismatched = createReaderMediaIndex({ platform, type: "video", sourceUrl: url, video,
+      subtitleResult: { ...subtitleResult, platform, sourceUrl: url + "&t=2" },
+      extra: { [platform]: { transcript: { trackId: "en", segments: [{ startMs: 0, text: "old" }] } } } }, url);
+    expect(mismatched.subtitles).toEqual([]);
   });
 }
 

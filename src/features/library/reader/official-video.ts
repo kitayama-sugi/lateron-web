@@ -4,16 +4,9 @@ export interface OfficialVideoEmbed {
   sourceUrl: string;
 }
 
-function record(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
 export function officialVideoEmbed(
   sourceUrl: string,
   platform?: string,
-  metadata?: Record<string, unknown>,
 ): OfficialVideoEmbed | undefined {
   let source: URL;
   try {
@@ -71,22 +64,10 @@ export function officialVideoEmbed(
     const video = source.pathname.match(
       /^\/video\/(BV[A-Za-z0-9]{10}|av\d+)\/?$/,
     );
-    const season = source.pathname.match(
-      /^\/bangumi\/(?:play\/(ep|ss)|media\/(md))(\d+)\/?$/,
-    );
-    const data = record(record(metadata?.extra).bilibili);
+    const episode = source.pathname.match(/^\/bangumi\/play\/ep(\d+)\/?$/);
     const embed = new URL("https://player.bilibili.com/player.html");
-    if (season) {
-      const selectedId = record(data.playlist).selectedId;
-      const episodeId =
-        season[1] === "ep"
-          ? season[3]
-          : typeof selectedId === "string"
-            ? selectedId.match(/^ep(\d+)$/)?.[1]
-            : undefined;
-      if (!episodeId) return undefined;
-      embed.searchParams.set("episodeId", episodeId);
-      if (season[1] === "ss") embed.searchParams.set("seasonId", season[3]!);
+    if (episode) {
+      embed.searchParams.set("episodeId", episode[1]!);
     } else if (video) {
       const id = video[1]!;
       embed.searchParams.set(

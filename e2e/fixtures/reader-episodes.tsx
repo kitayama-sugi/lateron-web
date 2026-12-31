@@ -39,6 +39,7 @@ const sources = query.has("live")
 const parent = listOnly
   ? "https://www.youtube.com/playlist?list=PLtest"
   : sources[0]!;
+const sourceUrl = parent.replace(/&list=.*$/, "").replace(/\/(?:\?p=1)?$/, "");
 const entries = sources.map((sourceUrl, i) => ({
   id: String(i + 1),
   index: i + 1,
@@ -49,7 +50,12 @@ const entries = sources.map((sourceUrl, i) => ({
 const metadata = {
   type: "video",
   platform,
-  sourceUrl: parent,
+  sourceUrl,
+  video: {
+    version: 1, platform, sourceUrl, chapters: [],
+    identity: listOnly ? { playlistId: "PLtest" } : bangumi ? { episodeId: "12" }
+      : bili ? { bvid: sourceUrl.split("/").at(-1), part: 1 } : { videoId: new URL(sourceUrl).searchParams.get("v") },
+  },
   media: [{ kind: "video", url: location.origin + "/full.mp4" }],
   playlist: query.has("live")
     ? undefined
@@ -63,14 +69,13 @@ const metadata = {
         hasMore: false,
       },
 };
-const index = createReaderMediaIndex(metadata, parent);
+const index = createReaderMediaIndex(metadata, sourceUrl);
 function Fixture() {
   const [replay, setReplay] = useState<OfficialReplay>();
   return (
     <>
       <ReaderMediaSection
         mediaIndex={index}
-        metadata={metadata}
         inlineUrls={new Set()}
         replay={replay}
       />
@@ -81,7 +86,7 @@ function Fixture() {
         sentences={[
           {
             id: "sentence",
-            sourceUrl: sources[0]!,
+            sourceUrl, kind: "quote", trackId: "en",
             startMs: 1250,
             endMs: 2500,
             text: "Learning sentence",

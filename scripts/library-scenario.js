@@ -290,9 +290,9 @@
       "focus restored",
     );
     await click(".library-item-title-btn");
-    const scroll = await find(".reader-scroll");
+    // The loading skeleton also has a scroll container. Use the rendered article.
+    const scroll = (await find(".reader-hl-underline")).closest(".reader-scroll");
     await document.fonts.ready;
-    await find(".reader-hl-underline");
     assert(bodies === 1, "on-demand body fetch");
     assert(
       getComputedStyle($(".reader-markdown"))
@@ -435,8 +435,8 @@
     ].find((button) => button.textContent === "Mutable body");
     assert(mutableCard, "mutable article listed");
     mutableCard.click();
-    const mutableScroll = await find(".reader-scroll");
     const cachedMarkdown = await find(".reader-markdown");
+    const mutableScroll = cachedMarkdown.closest(".reader-scroll");
     const cachedHighlight = await find(".reader-hl-underline");
     mutableScroll.scrollTop =
       (mutableScroll.scrollHeight - mutableScroll.clientHeight) * 0.2;

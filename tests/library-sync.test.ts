@@ -168,6 +168,18 @@ test("nested required DTO fields are validated, not asserted from JSON", async (
   await expect(loadLibrary()).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
 });
 
+test("an unsupported video and its links are excluded without breaking the article snapshot", async () => {
+  const raw = wire();
+  const legacy = { ...raw.articles[0], entry: { ...raw.articles[0]!.entry, id: "old", kind: "video",
+    canonical_url: "https://www.youtube.com/watch?v=abcDEF12345" },
+    content: { entry_id: "old", body_key: key, result_json: '{"extra":{"youtube":{}}}' } };
+  response = { ...raw, articles: [legacy, ...raw.articles],
+    entry_tags: [...raw.entry_tags, { entry_id: "old", tag_id: "tag" }] };
+  const snapshot = await loadLibrary();
+  expect(snapshot.articles.map(row => row.entry.id)).toEqual(["entry"]);
+  expect(snapshot.entryTags).toEqual([{ entryId: "entry", tagId: "tag" }]);
+});
+
 const sentence = {
   id: "4906971a-93dc-51b8-9469-fd880aa90b4b", startMs: 61234, endMs: 63999,
   sourceUrl: "https://www.bilibili.com/video/BV17x411w7KC/?p=3&t=9", text: "Hello", translation: "", note: "",

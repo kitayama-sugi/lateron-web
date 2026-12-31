@@ -22,11 +22,7 @@ import {
   useThemePreference,
   type ThemePreference,
 } from "../../../lib/theme";
-import {
-  setEntryFolder,
-  setEntryFlag,
-  setEntryTag,
-} from "../api";
+import { setEntryFolder, setEntryFlag, setEntryTag } from "../api";
 import type { LibraryArticle } from "../types";
 import type { NormalizedFolder, NormalizedTag } from "../model";
 import {
@@ -45,6 +41,7 @@ type UpdateAppearance = (
 
 export function ReaderMenus({
   article,
+  accountActions,
   folders,
   tags,
   allFolders,
@@ -60,6 +57,7 @@ export function ReaderMenus({
   copyOriginalUrl,
 }: {
   article: LibraryArticle;
+  accountActions: boolean;
   folders: NormalizedFolder[];
   tags: NormalizedTag[];
   allFolders: NormalizedFolder[];
@@ -83,6 +81,33 @@ export function ReaderMenus({
     () => new Set(tags.map((item) => item.id)),
     [tags],
   );
+  const appearanceMenu = (
+    <div
+      className="reader-popover-anchor reader-desktop-only-anchor"
+      data-reader-popover-root
+    >
+      <button
+        className={`icon-button reader-desktop-only ${openMenu === "appearance" ? "is-active" : ""}`}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={openMenu === "appearance"}
+        onClick={() => toggleToolbarMenu("appearance")}
+        title={m.reader_appearance()}
+        aria-label={m.reader_appearance()}
+      >
+        <Type size={16} aria-hidden="true" />
+      </button>
+      {openMenu === "appearance" && (
+        <AppearanceMenu
+          themePreference={themePreference}
+          showTheme={accountActions}
+          appearance={appearance}
+          updateAppearance={updateAppearance}
+        />
+      )}
+    </div>
+  );
+  if (!accountActions) return appearanceMenu;
   return (
     <>
       <div
@@ -244,29 +269,7 @@ export function ReaderMenus({
         )}
       </div>
 
-      <div
-        className="reader-popover-anchor reader-desktop-only-anchor"
-        data-reader-popover-root
-      >
-        <button
-          className={`icon-button reader-desktop-only ${openMenu === "appearance" ? "is-active" : ""}`}
-          type="button"
-          aria-haspopup="dialog"
-          aria-expanded={openMenu === "appearance"}
-          onClick={() => toggleToolbarMenu("appearance")}
-          title={m.reader_appearance()}
-          aria-label={m.reader_appearance()}
-        >
-          <Type size={16} aria-hidden="true" />
-        </button>
-        {openMenu === "appearance" && (
-          <AppearanceMenu
-            themePreference={themePreference}
-            appearance={appearance}
-            updateAppearance={updateAppearance}
-          />
-        )}
-      </div>
+      {appearanceMenu}
 
       <div className="reader-popover-anchor" data-reader-popover-root>
         <button
@@ -424,10 +427,12 @@ export function ReaderMenus({
 
 function AppearanceMenu({
   themePreference,
+  showTheme,
   appearance,
   updateAppearance,
 }: {
   themePreference: ThemePreference;
+  showTheme: boolean;
   appearance: ReaderAppearance;
   updateAppearance: UpdateAppearance;
 }) {
@@ -456,29 +461,31 @@ function AppearanceMenu({
         appearance={appearance}
         updateAppearance={updateAppearance}
       />
-      <div className="reader-appearance-row">
-        <span className="reader-appearance-label">{m.reader_theme()}</span>
-        <div className="reader-segmented" role="group">
-          {(
-            [
-              ["light", m.reader_theme_light(), Sun],
-              ["dark", m.reader_theme_dark(), Moon],
-              ["system", m.reader_theme_system(), Monitor],
-            ] as ReadonlyArray<readonly [ThemePreference, string, typeof Sun]>
-          ).map(([value, label, Icon]) => (
-            <button
-              key={value}
-              type="button"
-              className={themePreference === value ? "is-active" : ""}
-              aria-pressed={themePreference === value}
-              onClick={() => setThemePreference(value)}
-            >
-              <Icon size={12} aria-hidden="true" />
-              {label}
-            </button>
-          ))}
+      {showTheme && (
+        <div className="reader-appearance-row">
+          <span className="reader-appearance-label">{m.reader_theme()}</span>
+          <div className="reader-segmented" role="group">
+            {(
+              [
+                ["light", m.reader_theme_light(), Sun],
+                ["dark", m.reader_theme_dark(), Moon],
+                ["system", m.reader_theme_system(), Monitor],
+              ] as ReadonlyArray<readonly [ThemePreference, string, typeof Sun]>
+            ).map(([value, label, Icon]) => (
+              <button
+                key={value}
+                type="button"
+                className={themePreference === value ? "is-active" : ""}
+                aria-pressed={themePreference === value}
+                onClick={() => setThemePreference(value)}
+              >
+                <Icon size={12} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

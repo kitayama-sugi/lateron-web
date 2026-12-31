@@ -4,6 +4,7 @@ export const WEB_ROUTES = [
   "/",
   "/checkout",
   "/login",
+  "/preview",
   "/extension-authorize",
   "/register",
   "/forgot-password",

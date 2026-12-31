@@ -39,6 +39,27 @@ test("登录、注册和密码重置只保留当前任务的目标", () => {
   ).toBe("/extension-authorize");
 });
 
+test("a whiteboard deep link survives sign-in only with a valid library entry", () => {
+  const destination = (raw: Record<string, unknown>) =>
+    authCompletionDestination(authSearch(raw));
+  expect(destination({ read: "a", view: "whiteboard" })).toEqual({
+    to: "/",
+    search: { read: "a", view: "whiteboard" },
+  });
+  expect(destination({ read: "v", view: "reader" })).toEqual({
+    to: "/",
+    search: { read: "v", view: "reader" },
+  });
+  expect(destination({ view: "whiteboard" })).toEqual({ to: "/", search: {} });
+  expect(destination({ read: "a", view: "anything" })).toEqual({
+    to: "/",
+    search: { read: "a" },
+  });
+  expect(
+    destination({ next: "account", read: "a", view: "whiteboard" }),
+  ).toEqual({ to: "/account" });
+});
+
 test("只接受已配置的 HTTPS 或站内购买链接，缺省不发起购买", () => {
   for (const url of [
     "javascript:void(0)",

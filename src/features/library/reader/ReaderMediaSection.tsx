@@ -18,7 +18,6 @@ import {
 import { sessionRevision, useVerifiedUserId } from "../../auth/session";
 
 interface ReaderMediaSectionProps {
-  metadata?: Record<string, unknown>;
   replay?: OfficialReplay;
   mediaIndex: ReaderMediaIndex;
   inlineUrls: ReadonlySet<string>;
@@ -153,7 +152,6 @@ function ReaderAudioCard({
 }
 
 export function ReaderMediaSection({
-  metadata,
   replay,
   mediaIndex,
   inlineUrls,
@@ -177,7 +175,6 @@ export function ReaderMediaSection({
       <ReaderOfficialVideo
         key={mediaIndex.canonicalUrl}
         mediaIndex={mediaIndex}
-        metadata={metadata}
         replay={replay}
       />
     );
@@ -202,7 +199,8 @@ export function ReaderMediaSection({
       item.companionVideo?.kind === "video",
   );
   const showFallbackEmbed =
-    !hasInlineVideo && !hasAnyVideoResource && isVideoArticle;
+    !hasInlineVideo && !hasAnyVideoResource && isVideoArticle &&
+    embed?.provider !== "youtube" && embed?.provider !== "bilibili";
 
   if (segments.length === 0 && !showFallbackEmbed) return null;
 

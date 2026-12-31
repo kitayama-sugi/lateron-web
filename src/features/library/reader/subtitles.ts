@@ -25,18 +25,17 @@ function number(value: unknown) {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
-function cues(rows: unknown, unit: "seconds" | "ms" | "bilibili"): Cue[] {
+function cues(rows: unknown, bilibili = false): Cue[] {
   if (!Array.isArray(rows)) return [];
   return rows.flatMap(value => {
     const row = record(value);
-    const start = number(unit === "ms" ? row.startMs : row.from ?? row.start);
-    const end = number(row.to ?? row.end);
-    const duration = unit === "bilibili" && end !== undefined && start !== undefined
-      ? end - start : number(unit === "ms" ? row.durationMs : row.duration);
-    const text = string(row.text ?? row.content);
-    if (start === undefined || start < 0 || !text || (duration !== undefined && duration < 0)) return [];
-    const scale = unit === "ms" ? 1000 : 1;
-    return [{ start: start / scale, duration: duration ? duration / scale : undefined, text }];
+    const start = number(bilibili ? row.from : row.start);
+    const text = string(bilibili ? row.content : row.text);
+    if (start === undefined || start < 0 || !text) return [];
+    const end = number(row.to);
+    const duration = bilibili && end !== undefined ? end - start : number(row.duration);
+    if (duration === undefined || duration <= 0) return [];
+    return [{ start, duration, text }];
   });
 }
 
@@ -48,38 +47,14 @@ function remoteUrl(value: unknown) {
   return undefined;
 }
 
-export function readReaderSubtitles(extra: unknown, subtitleResult: unknown, platform: string): ReaderSubtitle[] {
-  const metadata = record(extra);
-  const tracks = new Map<string, ReaderSubtitle>();
-  if (Array.isArray(metadata.subtitles)) {
-    for (const value of metadata.subtitles) {
-      const row = record(value);
-      const id = string(row.id);
-      const language = string(row.languageCode) || "und";
-      if (id) tracks.set(id, {
-        id, language, label: string(row.name) || language,
-        url: remoteUrl(row.url), format: platform === "bilibili" ? "bilibili" : "vtt",
-      });
-    }
-  }
-
-  function attach(id: string, language: string, name: string, segments: Cue[]) {
-    if (!segments.length) return;
-    const key = id || JSON.stringify([language, name]);
-    const track = tracks.get(key) ?? { id: key, label: name || language || "CC", language: language || "und" };
-    track.cues = segments;
-    tracks.set(key, track);
-  }
-  const transcript = record(metadata.transcript);
-  const matching = !transcript.trackId && Array.isArray(metadata.subtitles)
-    ? metadata.subtitles.map(record).find(row => row.languageCode === transcript.lang &&
-        row.name === transcript.name && row.isAuto === transcript.isAuto)
-    : undefined;
-  attach(string(transcript.trackId || matching?.id), string(transcript.lang), string(transcript.name), cues(transcript.segments, "ms"));
+export function readReaderSubtitles(subtitleResult: unknown): ReaderSubtitle[] {
   const result = record(subtitleResult);
   const track = record(result.track);
-  attach(string(track.id), string(track.language), string(track.name), cues(result.cues, "seconds"));
-  return [...tracks.values()].filter(track => track.url || track.cues?.length);
+  if (typeof track.id !== "string") return [];
+  const segments = cues(result.cues);
+  if (!segments.length) return [];
+  const language = string(track.language) || "und";
+  return [{ id: track.id, language, label: string(track.name) || language, cues: segments }];
 }
 
 export function withoutSavedTranscript(markdown: string, tracks: ReaderSubtitle[]): string {
@@ -134,16 +109,20 @@ function readVtt(source: string): Cue[] {
   });
 }
 
-export async function loadSubtitleVtt(track: ReaderSubtitle, signal: AbortSignal): Promise<string> {
+export async function loadSubtitleCues(track: ReaderSubtitle, signal: AbortSignal): Promise<Cue[]> {
   signal.throwIfAborted();
-  if (track.cues?.length) return render(track.cues);
+  if (track.cues?.length) return track.cues;
   const url = remoteUrl(track.url);
   if (!url) throw new Error("Missing subtitle URL");
   const response = await fetch(url, { signal, credentials: "omit", referrerPolicy: "no-referrer" });
   if (!response.ok) throw new Error(`Subtitle request failed (${response.status})`);
   if (track.format === "bilibili") {
     const data = record(await response.json());
-    return render(cues(data.body ?? record(data.data).body, "bilibili"));
+    return cues(data.body ?? record(data.data).body, true);
   }
-  return render(readVtt(await response.text()));
+  return readVtt(await response.text());
+}
+
+export async function loadSubtitleVtt(track: ReaderSubtitle, signal: AbortSignal): Promise<string> {
+  return render(await loadSubtitleCues(track, signal));
 }

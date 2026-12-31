@@ -1,3 +1,4 @@
+import { isStudySource, readSavedVideo } from "../saved-video";
 import {
   readReaderSubtitles,
   withoutSavedTranscript,
@@ -77,6 +78,7 @@ export interface ReaderEmbedSource {
 
 export interface ReaderMediaIndex {
   officialPlayback?: boolean;
+  subtitles?: ReaderSubtitle[];
   playlist?: ReaderPlaylist;
   displayMarkdown(markdown: string): string;
   platformId?: string;
@@ -736,36 +738,22 @@ export function createReaderMediaIndex(
   canonicalUrl: string,
   savedCoverUrl?: string | null,
 ): ReaderMediaIndex {
-  const envelope = isRecord(metadata) ? metadata : {};
-  const publicResult =
-    isRecord(envelope.parseResult) && !Array.isArray(envelope.media)
-      ? envelope.parseResult
-      : typeof envelope.platform === "string" &&
-          typeof envelope.type === "string" &&
-          !envelope.platformId
-        ? envelope
-        : undefined;
-  const meta = publicResult ?? envelope;
-  const baseUrl =
-    normalizeMediaUrl(
-      meta.canonicalUrl ?? meta.resolvedUrl ?? meta.sourceUrl,
-      canonicalUrl,
-    ) ?? canonicalUrl;
-  const platformId = asString(
-    meta.platformId ?? meta.platform_id ?? meta.platform,
-  );
-  const articleKind = asString(meta.kind ?? meta.type);
-  const singlePlatformVideo =
-    articleKind === "video" &&
-    (platformId === "youtube" || platformId === "bilibili");
-  const officialPlayback =
-    singlePlatformVideo || Boolean(officialVideoEmbed(baseUrl, platformId));
-  const coverUrl =
-    normalizeMediaUrl(savedCoverUrl, baseUrl) ??
-    normalizeMediaUrl(
-      meta.cover ?? meta.coverImage ?? meta.cover_image,
-      baseUrl,
-    );
+  const video = readSavedVideo(metadata, canonicalUrl);
+  const envelope = isRecord(metadata) && (video || !isStudySource(canonicalUrl)) ? metadata : {};
+  const wrappedArticle = !video && !Array.isArray(envelope.media) && isRecord(envelope.parseResult) &&
+    envelope.parseResult.type !== "video" ? envelope.parseResult : undefined;
+  const meta = wrappedArticle ?? envelope;
+  const publicResult = !!video || !!wrappedArticle ||
+    (typeof meta.platform === "string" && typeof meta.type === "string" && !meta.platformId);
+  const baseUrl = video?.sourceUrl ?? normalizeMediaUrl(
+    meta.canonicalUrl ?? meta.resolvedUrl ?? meta.sourceUrl, canonicalUrl,
+  ) ?? canonicalUrl;
+  const platformId = video?.platform ?? asString(meta.platformId ?? meta.platform_id ?? meta.platform);
+  const articleKind = video ? "video" : asString(meta.kind ?? meta.type);
+  const singlePlatformVideo = !!video;
+  const officialPlayback = !!video;
+  const coverUrl = normalizeMediaUrl(savedCoverUrl, baseUrl) ??
+    (!video ? normalizeMediaUrl(meta.cover ?? meta.coverImage ?? meta.cover_image, baseUrl) : undefined);
 
   const rawMedia = Array.isArray(meta.media) ? meta.media : [];
   const resources = publicResult
@@ -773,7 +761,7 @@ export function createReaderMediaIndex(
     : rawMedia
         .map((item) => parseResource(item, baseUrl))
         .filter((item): item is ReaderMediaResource => Boolean(item));
-  const playlist = readReaderPlaylist(meta.playlist);
+  const playlist = video ? readReaderPlaylist(meta.playlist) : undefined;
 
   const videos = resources.filter((resource) => resource.kind === "video");
   if (
@@ -792,17 +780,9 @@ export function createReaderMediaIndex(
       ];
     });
   }
-  const extra =
-    platformId && isRecord(meta.extra) ? meta.extra[platformId] : undefined;
-  const result = envelope.subtitleResult;
-  const matching =
-    isRecord(result) &&
-    result.platform === platformId &&
-    normalizeMediaUrl(result.sourceUrl) === baseUrl;
-  const subtitles =
-    platformId === "youtube" || platformId === "bilibili"
-      ? readReaderSubtitles(extra, matching ? result : undefined, platformId)
-      : [];
+  const result = meta.subtitleResult;
+  const subtitles = video && isRecord(result) && result.platform === video.platform && result.sourceUrl === video.sourceUrl
+    ? readReaderSubtitles(result) : [];
   if (singlePlatformVideo && videos.length === 1 && subtitles.length) {
     videos[0]!.subtitles = subtitles;
   }
@@ -831,6 +811,7 @@ export function createReaderMediaIndex(
 
   return {
     officialPlayback,
+    subtitles,
     platformId,
     playlist: playlist?.platform === platformId ? playlist : undefined,
     articleKind,

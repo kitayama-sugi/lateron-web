@@ -64,10 +64,36 @@ export function parseAnthropicSseChunk(dataLine: string): AiStreamDelta | null {
   return anthropicDelta(parseStreamEvent(dataLine));
 }
 
+interface AiMessage {
+  role: "user" | "assistant";
+  content: string;
+  images?: string[];
+}
+
+function messageContent(message: AiMessage, protocol: AiConfig["protocol"]) {
+  if (!message.images?.length) return message.content;
+  return [
+    { type: "text", text: message.content },
+    ...message.images.map((url) => {
+      if (protocol === "openai")
+        return { type: "image_url", image_url: { url } };
+      const data = /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/i.exec(
+        url,
+      );
+      return {
+        type: "image",
+        source: data
+          ? { type: "base64", media_type: data[1], data: data[2] }
+          : { type: "url", url },
+      };
+    }),
+  ];
+}
+
 export function buildChatRequestBody(
   config: AiConfig,
   systemPrompt: string,
-  messages: Array<{ role: "user" | "assistant"; content: string }>,
+  messages: AiMessage[],
 ): Record<string, unknown> {
   const trimmedMessages =
     config.contextMessages > 0
@@ -83,7 +109,7 @@ export function buildChatRequestBody(
       stream: config.stream,
       messages: trimmedMessages.map((msg) => ({
         role: msg.role,
-        content: msg.content,
+        content: messageContent(msg, config.protocol),
       })),
     };
     if (config.topP !== null) body.top_p = config.topP;
@@ -98,7 +124,7 @@ export function buildChatRequestBody(
       { role: "system", content: systemPrompt },
       ...trimmedMessages.map((msg) => ({
         role: msg.role,
-        content: msg.content,
+        content: messageContent(msg, config.protocol),
       })),
     ],
   };
@@ -116,7 +142,7 @@ export function buildChatRequestBody(
 export async function streamAiCompletion(options: {
   config: AiConfig;
   systemPrompt: string;
-  messages: Array<{ role: "user" | "assistant"; content: string }>;
+  messages: AiMessage[];
   signal?: AbortSignal;
   onDelta: (delta: AiStreamDelta) => void;
 }): Promise<{ content: string; reasoning: string }> {

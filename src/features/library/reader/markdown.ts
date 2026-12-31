@@ -343,14 +343,26 @@ export function prepareReaderMedia(markdown: string, index: ReaderMediaIndex, en
   function addPoster(url?: string) {
     if (url) posters.add(url);
   }
-  for (const { media } of blocks) {
+  for (const block of blocks) {
+    if (index.officialPlayback && /<(?:video|audio|source)\b/i.test(block.html)) {
+      block.html = DOMPurify.sanitize(block.html, { FORBID_TAGS: ["video", "audio", "source", "track"] });
+    }
+    const { media } = block;
     if (!media) continue;
     const matched = index.resourceFor(media.url) ??
       media.sourceUrls?.map(url => index.resourceFor(url)).find(Boolean);
-    if (matched?.kind === "video" || (matched && isReaderVideoAnimation(matched))) {
+    const videoResource = matched && (matched.kind === "video" || isReaderVideoAnimation(matched));
+    if (videoResource) {
       addPoster(media.poster ?? index.resolvePosterUrl(matched));
     } else if (!matched && media.kindHint === "video") {
       addPoster(media.poster ?? index.coverUrl);
+    }
+    if (index.officialPlayback && (media.kindHint === "video" || videoResource || matched?.kind === "livePhoto")) {
+      // Keep the block slot so annotations following a legacy player retain their anchors.
+      block.html = "";
+      block.text = "";
+      block.media = undefined;
+      block.inlineImages = [];
     }
   }
   for (const resource of index.trailingMedia(inlineMediaUrls)) {

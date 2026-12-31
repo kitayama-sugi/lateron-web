@@ -1,6 +1,6 @@
 import { authSearch } from "../features/auth/destination";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Eye, EyeOff } from "lucide-react";
+import { ArrowUpRight, Eye, EyeOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { AuthShell } from "../features/auth/AuthShell";
 import { useMutation } from "@tanstack/react-query";
@@ -134,6 +134,11 @@ function LoginPage() {
           </button>
         </fieldset>
       </form>
+      <div className="auth-preview-bar">
+        <Link className="auth-preview-link" to="/preview">
+          {m.preview_open()} <ArrowUpRight size={15} aria-hidden="true" />
+        </Link>
+      </div>
     </AuthShell>
   );
 }

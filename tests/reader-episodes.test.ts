@@ -36,12 +36,15 @@ describe("reader episodes", () => {
     expect(episodeResultMatches(bili, bili.entries[0]!, { platform: "bilibili", sourceUrl: bili.sourceUrl })).toBe(false);
     expect(episodeResultMatches(bili, bili.entries[0]!, { platform: "bilibili", sourceUrl: bili.entries[0]!.sourceUrl })).toBe(true);
   });
-  it("adds a playlist without affecting old single-video indexes or other platforms", () => {
-    const single = { platform: "youtube", type: "video", sourceUrl: first, media: [{ kind: "video", url: "https://cdn.test/first.mp4" }] };
-    const old = createReaderMediaIndex(single, first);
-    const index = createReaderMediaIndex({ ...single, playlist }, first);
-    expect(index.resources).toEqual(old.resources); expect(old.playlist).toBeUndefined();
+  it("only attaches a directory to a matching v1 video", () => {
+    const sourceUrl = first.split("&")[0]!;
+    const single = { platform: "youtube", type: "video", sourceUrl, media: [],
+      video: { version: 1, platform: "youtube", sourceUrl, identity: { videoId: "abcDEF12345" }, chapters: [] } };
+    const plain = createReaderMediaIndex(single, sourceUrl);
+    const index = createReaderMediaIndex({ ...single, playlist }, sourceUrl);
+    expect(index.resources).toEqual(plain.resources); expect(plain.playlist).toBeUndefined();
     expect(index.playlist?.entries).toHaveLength(3);
-    expect(createReaderMediaIndex({ ...single, platform: "generic_web", playlist }, first).playlist).toBeUndefined();
+    expect(createReaderMediaIndex({ ...single, video: undefined, playlist }, sourceUrl).playlist).toBeUndefined();
+    expect(createReaderMediaIndex({ ...single, platform: "generic_web", playlist }, sourceUrl).playlist).toBeUndefined();
   });
 });

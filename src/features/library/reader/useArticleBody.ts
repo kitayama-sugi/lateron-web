@@ -1,9 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { getSessionToken, sessionRevision } from "../../auth/session";
-import {
-  isContentAddressedBodyKey,
-  loadArticleBody,
-} from "../api";
+import { isContentAddressedBodyKey, loadArticleBody } from "../api";
 import type { LibraryArticle } from "../types";
 
 export interface ArticleBodyFetchPlan {
@@ -59,13 +56,19 @@ export function resolveArticleBodyState(
   };
 }
 
-export function useArticleBody(article: LibraryArticle): ArticleBodyState {
-  const revision = sessionRevision();
-  const hasSession = Boolean(getSessionToken());
-  const plan = resolveArticleBodyFetchPlan(article, hasSession);
+export function useArticleBody(
+  article: LibraryArticle,
+  localOnly = false,
+): ArticleBodyState {
+  const plan = resolveArticleBodyFetchPlan(
+    article,
+    !localOnly && Boolean(getSessionToken()),
+  );
 
   const query = useQuery({
-    queryKey: ["library-body", revision, "sync-v1", plan.bodyKey],
+    queryKey: localOnly
+      ? ["preview-body", article.entry.id]
+      : ["library-body", sessionRevision(), "sync-v1", plan.bodyKey],
     queryFn: ({ signal }) => loadArticleBody(plan.bodyKey, signal),
     enabled: plan.shouldFetch,
     staleTime: plan.immutable ? Infinity : 0,

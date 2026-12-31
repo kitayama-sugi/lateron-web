@@ -7,6 +7,7 @@ import {
   Folder,
   Hash,
   PanelRight,
+  Presentation,
   RefreshCw,
   Sparkles,
   Type,
@@ -22,13 +23,8 @@ import {
   type ReactNode,
 } from "react";
 import { errorMessage } from "../../lib/api";
-import {
-  removeHighlight,
-  saveArticleNote,
-  saveHighlight,
-  saveThought,
-  setEntryFlag,
-} from "./api";
+import { setEntryFlag, writeLibraryOperation } from "./api";
+import type { WriteReaderEdit } from "./reader/edits";
 import type { TextBlockAnchor, LibraryArticle } from "./types";
 import {
   articleHostname,
@@ -71,7 +67,7 @@ import { useSelectionTranslation } from "./reader/useSelectionTranslation";
 import { useReaderHighlights } from "./reader/useReaderHighlights";
 import { ReaderMenus, type ReaderToolbarMenu } from "./reader/ReaderMenus";
 import { useReadingProgress } from "./reader/useReadingProgress";
-import { useArticleBody } from "./reader/useArticleBody";
+import type { ArticleBodyState } from "./reader/useArticleBody";
 
 export { rangeForAnchor, selectedAnchors };
 
@@ -125,7 +121,7 @@ export interface ReaderAdjacentArticle {
   title: string;
 }
 
-interface ReaderProps {
+export interface ReaderProps {
   article: LibraryArticle;
   refreshNotice?: ReactNode;
   folders?: NormalizedFolder[];
@@ -138,7 +134,12 @@ interface ReaderProps {
   onOpenPreferences?: (tab?: PreferencesTab) => void;
   onSelectArticle?: (entryId: string) => void;
   onBack: () => void;
-  onChanged: () => void;
+  onOpenWhiteboard: () => void;
+  onChanged?: () => void;
+  preview?: {
+    picker: ReactNode;
+    write: WriteReaderEdit;
+  };
 }
 
 const ReaderAiWorkspace = lazy(async () => ({
@@ -147,6 +148,9 @@ const ReaderAiWorkspace = lazy(async () => ({
 
 export function LibraryReader({
   article,
+  body,
+  preview,
+  onOpenWhiteboard,
   refreshNotice,
   folders = [],
   tags = [],
@@ -159,12 +163,13 @@ export function LibraryReader({
   onSelectArticle,
   onBack,
   onChanged,
-}: ReaderProps) {
+}: ReaderProps & { body: ArticleBodyState }) {
+  const writeEdit: WriteReaderEdit = preview?.write ?? writeLibraryOperation;
   const contentRef = useRef<HTMLElement>(null);
   const markdownRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const selectionMenuRef = useRef<HTMLDivElement>(null);
-  const { appearance, updateAppearance } = useReadingAppearance();
+  const { appearance, updateAppearance } = useReadingAppearance(!preview);
   const [openMenu, setOpenMenu] = useState<ReaderToolbarMenu>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedSelection, setCopiedSelection] = useState(false);
@@ -224,9 +229,8 @@ export function LibraryReader({
       setWriteError(undefined);
       try {
         await operation();
-        if (!mounted.current) return false;
-        onChanged();
-        return true;
+        onChanged?.();
+        return mounted.current;
       } catch (failure) {
         if (mounted.current) setWriteError(failure);
         return false;
@@ -238,7 +242,6 @@ export function LibraryReader({
     [onChanged],
   );
 
-  const body = useArticleBody(article);
   const bodyError = body.error != null && (
     <div className="reader-body-error" role="alert">
       <div className="reader-body-error-head">
@@ -326,11 +329,11 @@ export function LibraryReader({
   );
   const highlightLayoutKey = `${appearance.font}:${appearance.size}:${appearance.lineHeight}:${appearance.width}:${panel ?? ""}:${aiOpen ? "ai" : "no"}`;
   useEffect(() => {
-    if (!article.entry.isRead && !markedRead.current) {
+    if (!preview && !article.entry.isRead && !markedRead.current) {
       markedRead.current = true;
       void performWrite(() => setEntryFlag(article.entry.id, "isRead", true));
     }
-  }, [article.entry.id, article.entry.isRead, performWrite]);
+  }, [article.entry.id, article.entry.isRead, performWrite, preview]);
 
   const {
     scrollProgress,
@@ -339,9 +342,11 @@ export function LibraryReader({
     setMobileDockVisible,
   } = useReadingProgress({
     entryId: article.entry.id,
-    savedProgress: article.position?.progress,
+    // The server uses one position slot for both scrolling and video playback.
+    savedProgress: article.entry.kind === "video" ? undefined : article.position?.progress,
     blocks,
     ready: body.isReady,
+    sync: !preview && article.entry.kind !== "video",
     scrollRef,
     markdownRef,
     mounted,
@@ -357,6 +362,7 @@ export function LibraryReader({
     selectionKey,
     article.entry.title,
     writeClipboardText,
+    !preview,
   );
   const { translation, closeTranslation } = translator;
 
@@ -373,6 +379,8 @@ export function LibraryReader({
     updateHighlightAppearance,
   } = useReaderHighlights({
     entryId: article.entry.id,
+    localOnly: Boolean(preview),
+    writeEdit,
     marks: article.marks,
     selection,
     selectionKey,
@@ -547,14 +555,14 @@ export function LibraryReader({
   async function submitComposer() {
     const saved = await performWrite(async () => {
       if (composer === "article")
-        await saveArticleNote(article.entry.id, draft);
+        await writeEdit(article.entry.id, { type: "note", text: draft });
       if (composer === "thought" && selection)
-        await saveThought(
-          article.entry.id,
-          selection.quote,
-          selection.anchors,
-          draft,
-        );
+        await writeEdit(article.entry.id, {
+          type: "writeThought",
+          quote: selection.quote,
+          anchors: selection.anchors,
+          text: draft,
+        });
     });
     if (saved) {
       setComposer(null);
@@ -562,7 +570,10 @@ export function LibraryReader({
     }
   }
 
-  const hostname = articleHostname(article.entry.canonicalUrl);
+  const hostname =
+    preview && typeof article.metadata.siteName === "string"
+      ? article.metadata.siteName
+      : articleHostname(article.entry.canonicalUrl);
   const publishedDate = formatDateValue(article.metadata.publishedAt);
   const savedDate = formatDateValue(article.entry.savedAtSeconds);
   const displayDate = publishedDate ?? savedDate ?? "";
@@ -584,11 +595,12 @@ export function LibraryReader({
             className="icon-button"
             type="button"
             onClick={onBack}
-            title={m.library_back()}
-            aria-label={m.library_back()}
+            title={preview ? m.preview_exit() : m.library_back()}
+            aria-label={preview ? m.preview_exit() : m.library_back()}
           >
             <ArrowLeft size={17} aria-hidden="true" />
           </button>
+          {preview?.picker}
           {onSelectArticle && (
             <>
               <button
@@ -645,8 +657,17 @@ export function LibraryReader({
         </div>
 
         <div className="reader-toolbar-actions">
+          <button
+            className="reader-whiteboard-action"
+            type="button"
+            onClick={onOpenWhiteboard}
+          >
+            <Presentation size={16} aria-hidden="true" />
+            {m.reader_whiteboard()}
+          </button>
           <ReaderMenus
             article={article}
+            accountActions={!preview}
             folders={folders}
             tags={tags}
             allFolders={allFolders}
@@ -667,16 +688,18 @@ export function LibraryReader({
             aria-hidden="true"
           />
 
-          <button
-            className={`icon-button reader-desktop-only ${aiOpen ? "is-active" : ""}`}
-            onClick={() => openAiPanel()}
-            aria-expanded={aiOpen}
-            type="button"
-            title={m.reader_ai_panel_title()}
-            aria-label={m.reader_ai_panel_title()}
-          >
-            <Sparkles size={16} aria-hidden="true" />
-          </button>
+          {!preview && (
+            <button
+              className={`icon-button reader-desktop-only ${aiOpen ? "is-active" : ""}`}
+              onClick={() => openAiPanel()}
+              aria-expanded={aiOpen}
+              type="button"
+              title={m.reader_ai_panel_title()}
+              aria-label={m.reader_ai_panel_title()}
+            >
+              <Sparkles size={16} aria-hidden="true" />
+            </button>
+          )}
           <button
             className={`icon-button reader-desktop-only ${panel ? "is-active" : ""}`}
             onClick={togglePanel}
@@ -795,7 +818,6 @@ export function LibraryReader({
               <>
                 {mediaIndex.officialPlayback && (
                   <ReaderMediaSection
-                    metadata={article.metadata}
                     replay={officialReplay}
                     mediaIndex={mediaIndex}
                     inlineUrls={inlineMediaUrls}
@@ -813,7 +835,6 @@ export function LibraryReader({
                 />
                 {!mediaIndex.officialPlayback && (
                   <ReaderMediaSection
-                    metadata={article.metadata}
                     replay={officialReplay}
                     mediaIndex={mediaIndex}
                     inlineUrls={inlineMediaUrls}
@@ -832,6 +853,7 @@ export function LibraryReader({
                 entry={article.entry.id}
                 sentences={article.sentences}
                 busy={busy}
+                writeEdit={writeEdit}
                 performWrite={performWrite}
                 onReplay={
                   mediaIndex.officialPlayback
@@ -839,7 +861,7 @@ export function LibraryReader({
                         setOfficialReplay((current) => ({
                           sourceUrl: sentence.sourceUrl,
                           startMs: sentence.startMs,
-                          revision: (current?.revision || 0) + 1,
+                          revision: (current?.revision ?? 0) + 1,
                         }))
                     : undefined
                 }
@@ -916,6 +938,7 @@ export function LibraryReader({
                 activeHighlightStyle={activeHighlightStyle}
                 copiedSelection={copiedSelection}
                 translator={translator}
+                enableAi={!preview}
                 openThoughtComposer={openThoughtComposer}
                 openAiPanel={openAiPanel}
                 onOpenPreferences={onOpenPreferences}
@@ -991,16 +1014,18 @@ export function LibraryReader({
           >
             <Type size={18} aria-hidden="true" />
           </button>
-          <button
-            className={`reader-dock-btn ${aiOpen ? "is-active" : ""}`}
-            type="button"
-            onClick={() => openAiPanel()}
-            aria-expanded={aiOpen}
-            title={m.reader_ai_panel_title()}
-            aria-label={m.reader_ai_panel_title()}
-          >
-            <Sparkles size={18} aria-hidden="true" />
-          </button>
+          {!preview && (
+            <button
+              className={`reader-dock-btn ${aiOpen ? "is-active" : ""}`}
+              type="button"
+              onClick={() => openAiPanel()}
+              aria-expanded={aiOpen}
+              title={m.reader_ai_panel_title()}
+              aria-label={m.reader_ai_panel_title()}
+            >
+              <Sparkles size={18} aria-hidden="true" />
+            </button>
+          )}
           <button
             className={`reader-dock-btn ${panel ? "is-active" : ""}`}
             type="button"
@@ -1061,30 +1086,33 @@ export function LibraryReader({
               }}
               onToggleHighlight={(mark) => {
                 void performWrite(() =>
-                  mark.hasHighlight
-                    ? removeHighlight(
-                        article.entry.id,
-                        mark.quote,
-                        mark.anchors,
-                      )
-                    : saveHighlight(
-                        article.entry.id,
-                        mark.quote,
-                        mark.anchors,
-                        mark.color,
-                        mark.style,
-                      ),
+                  writeEdit(
+                    article.entry.id,
+                    mark.hasHighlight
+                      ? {
+                          type: "unhighlight",
+                          quote: mark.quote,
+                          anchors: mark.anchors,
+                        }
+                      : {
+                          type: "highlight",
+                          quote: mark.quote,
+                          anchors: mark.anchors,
+                          color: mark.color,
+                          style: mark.style,
+                        },
+                  ),
                 );
               }}
               onChangeColor={(mark, color) => {
                 void performWrite(() =>
-                  saveHighlight(
-                    article.entry.id,
-                    mark.quote,
-                    mark.anchors,
+                  writeEdit(article.entry.id, {
+                    type: "highlight",
+                    quote: mark.quote,
+                    anchors: mark.anchors,
                     color,
-                    mark.style,
-                  ),
+                    style: mark.style,
+                  }),
                 );
               }}
             />
@@ -1106,7 +1134,7 @@ export function LibraryReader({
           onSubmit={() => void submitComposer()}
         />
       )}
-      {aiOpen && (
+      {!preview && aiOpen && (
         <AiAccount onClose={() => setAiOpen(false)}>
           <Suspense
             fallback={

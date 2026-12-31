@@ -78,6 +78,9 @@ export function isSentence(value: unknown): value is LibrarySentence {
     typeof row.translation === "string" &&
     typeof row.note === "string" &&
     typeof row.sourceUrl === "string" &&
+    (row.kind === undefined || row.kind === "quote" || row.kind === "note") &&
+    (row.trackId === undefined || typeof row.trackId === "string") &&
+    (row.onBoard === undefined || typeof row.onBoard === "boolean") &&
     !!parseSentenceSource(row.sourceUrl)
   );
 }

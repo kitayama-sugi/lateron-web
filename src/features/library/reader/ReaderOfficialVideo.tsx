@@ -1,7 +1,12 @@
+import { episodeResultMatches } from "./episodes";
 import { useEffect, useRef, useState } from "react";
 import * as m from "../../../paraglide/messages.js";
 import type { ReaderMediaIndex } from "./media";
-import { officialReplayUrl, officialVideoEmbed } from "./official-video";
+import {
+  officialReplayUrl,
+  officialVideoEmbed,
+  type OfficialVideoEmbed,
+} from "./official-video";
 
 export interface OfficialReplay {
   sourceUrl: string;
@@ -9,44 +14,54 @@ export interface OfficialReplay {
   revision: number;
 }
 
+export function OfficialVideoFrame({
+  embed,
+  replay,
+  className,
+}: {
+  embed: OfficialVideoEmbed;
+  replay?: OfficialReplay;
+  className?: string;
+}) {
+  return (
+    <iframe
+      key={`${embed.embedUrl}:${replay?.revision ?? 0}`}
+      className={className}
+      src={replay ? officialReplayUrl(embed, replay.startMs) : embed.embedUrl}
+      title={m.reader_official_player()}
+      allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+      allowFullScreen
+      referrerPolicy="strict-origin-when-cross-origin"
+    />
+  );
+}
+
 export function ReaderOfficialVideo({
   mediaIndex,
-  metadata,
   replay,
 }: {
   mediaIndex: ReaderMediaIndex;
-  metadata?: Record<string, unknown>;
   replay?: OfficialReplay;
 }) {
   const playlist = mediaIndex.playlist;
-  const initial = playlist?.entries.find(
-    (entry) => entry.id === playlist.selectedId,
-  );
-  const [sourceUrl, setSourceUrl] = useState(
-    initial?.sourceUrl || mediaIndex.canonicalUrl,
-  );
-  const [start, setStart] = useState<number | undefined>();
+  const [selectedUrl, setSelectedUrl] = useState(mediaIndex.canonicalUrl);
+  const [playingCue, setPlayingCue] = useState<OfficialReplay>();
+  const sourceUrl = playingCue?.sourceUrl ?? selectedUrl;
   const frame = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (
       !replay ||
-      !officialVideoEmbed(replay.sourceUrl, mediaIndex.platformId, metadata)
+      replay.sourceUrl !== mediaIndex.canonicalUrl ||
+      !officialVideoEmbed(replay.sourceUrl, mediaIndex.platformId)
     )
       return;
-    setSourceUrl(replay.sourceUrl);
-    setStart(replay.startMs);
+    setPlayingCue(replay);
     frame.current?.scrollIntoView({ block: "nearest" });
-  }, [replay]);
-  const original =
-    sourceUrl === mediaIndex.canonicalUrl || sourceUrl === initial?.sourceUrl;
-  const embed = officialVideoEmbed(
-    sourceUrl,
-    mediaIndex.platformId,
-    original ? metadata : undefined,
-  );
-  const selected = playlist?.entries.find(
-    (entry) => entry.sourceUrl === sourceUrl,
-  );
+  }, [replay, mediaIndex.canonicalUrl, mediaIndex.platformId]);
+  const embed = officialVideoEmbed(sourceUrl, mediaIndex.platformId);
+  const selected = playlist?.entries.find((entry) => entry.sourceUrl === sourceUrl) ??
+    playlist?.entries.find((entry) => entry.id === playlist.selectedId &&
+      episodeResultMatches(playlist, entry, { sourceUrl, platform: mediaIndex.platformId }));
   const selectedIndex =
     selected && playlist ? playlist.entries.indexOf(selected) : -1;
   const previous = playlist?.entries
@@ -57,8 +72,8 @@ export function ReaderOfficialVideo({
     .slice(selectedIndex + 1)
     .find((entry) => !entry.unavailable);
   const change = (url: string) => {
-    setSourceUrl(url);
-    setStart(undefined);
+    setSelectedUrl(url);
+    setPlayingCue(undefined);
   };
   return (
     <figure
@@ -117,18 +132,10 @@ export function ReaderOfficialVideo({
           className="reader-video-frame"
           style={{ aspectRatio: "16 / 9" }}
         >
-          <iframe
-            key={`${sourceUrl}:${start}:${replay?.revision || 0}`}
+          <OfficialVideoFrame
+            embed={embed}
+            replay={playingCue}
             className="reader-video-iframe"
-            src={
-              start === undefined
-                ? embed.embedUrl
-                : officialReplayUrl(embed, start)
-            }
-            title={m.reader_official_player()}
-            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
           />
         </div>
       ) : null}

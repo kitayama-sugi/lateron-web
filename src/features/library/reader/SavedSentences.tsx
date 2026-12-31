@@ -3,11 +3,13 @@ import * as m from "../../../paraglide/messages.js";
 import { writeLibraryOperation } from "../api";
 import { formatSentenceTime, sentencePlaybackUrl } from "../sentences";
 import type { LibrarySentence } from "../types";
+import type { WriteReaderEdit } from "./edits";
 
 interface Props {
   onReplay?: (sentence: LibrarySentence) => void;
   entry: string;
   sentences: LibrarySentence[];
+  writeEdit?: WriteReaderEdit;
   busy: boolean;
   performWrite: (operation: () => Promise<unknown>) => Promise<boolean>;
 }
@@ -15,6 +17,7 @@ interface Props {
 export function SavedSentences({
   entry,
   sentences,
+  writeEdit = writeLibraryOperation,
   busy,
   performWrite,
   onReplay,
@@ -25,7 +28,7 @@ export function SavedSentences({
   async function saveNote(sentence: LibrarySentence) {
     if (
       await performWrite(() =>
-        writeLibraryOperation(entry, {
+        writeEdit(entry, {
           type: "sentencePut",
           ...sentence,
           note: draft,
@@ -123,7 +126,7 @@ export function SavedSentences({
                       disabled={busy}
                       onClick={() =>
                         void performWrite(() =>
-                          writeLibraryOperation(entry, {
+                          writeEdit(entry, {
                             type: "sentenceDelete",
                             id: sentence.id,
                           }),
