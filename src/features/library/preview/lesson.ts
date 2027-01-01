@@ -1,9 +1,10 @@
+import { createMemoryArticle } from "./memory";
 import type { StudyCard } from "../whiteboard/materials";
 import * as m from "../../../paraglide/messages.js";
 import { tokenBlocks } from "../reader/markdown";
 import type { LibraryAnnotation, LibraryArticle } from "../types";
 
-export type PreviewExample = "youtube" | "bilibili";
+export type PreviewExample = "youtube" | "bilibili" | "memory" | "timeline";
 export const previewMedia = {
   videoUrl: "/preview/sampling.mp4",
   posterUrl: "/preview/alias.jpg",
@@ -136,9 +137,10 @@ const vocabulary = [
 ];
 
 export function createPreviewArticle(
-  example: PreviewExample,
+  example: Exclude<PreviewExample, "timeline">,
   canonicalUrl: string,
 ): LibraryArticle {
+  if (example === "memory") return createMemoryArticle(canonicalUrl);
   const chineseFirst = example === "bilibili";
   const pair = (en: string, zh: string) => (chineseFirst ? [zh, en] : [en, zh]);
   const siteName = chineseFirst ? "Bilibili" : "YouTube";
@@ -235,10 +237,10 @@ export function previewCards(example: string, sourceUrl: string) {
   }));
   const words: StudyCard[] = vocabulary.map(({ word, cue, contextMeaning }) => ({
     id: `word:${word}`, kind: "word", text: word, meaning: contextMeaning,
-    sentence: cue.text, translation: cue.translation, startMs: cue.startMs, sourceUrl, language: "en",
+    sentence: cue.text, translation: cue.translation, startMs: cue.startMs, endMs: cue.endMs, trackId: "en", sourceUrl, language: "en",
   }));
   const transcript: StudyCard[] = cues.map(cue => ({
-    id: `cue:${cue.id}`, kind: "frame", text: cue.text, translation: cue.translation, startMs: cue.startMs, sourceUrl,
+    id: `cue:${cue.id}`, kind: "frame", text: cue.text, translation: cue.translation, startMs: cue.startMs, endMs: cue.endMs, trackId: "en", sourceUrl,
   }));
   return { chapters: chaptersForBoard, frames: framesForBoard, words, cues: transcript };
 }

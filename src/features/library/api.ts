@@ -20,7 +20,7 @@ const syncPath = "/api/v1/account/library/sync";
 let lastMicros = 0;
 let syncClient = "";
 
-function generateUuid(): string {
+export function generateUuid(): string {
   const cryptoObj =
     typeof globalThis !== "undefined" ? globalThis.crypto : undefined;
   if (cryptoObj && typeof cryptoObj.randomUUID === "function") {

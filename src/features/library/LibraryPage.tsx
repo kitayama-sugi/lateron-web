@@ -1,4 +1,3 @@
-import { readSavedVideo } from "./saved-video";
 import { ReaderLoadingSkeleton } from "./reader/ReaderLoadingSkeleton";
 import { X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -29,7 +28,6 @@ import {
 } from "./page/LibraryTaxonomy";
 import { useBodyScrollLock } from "./useBodyScrollLock";
 
-import { officialVideoEmbed } from "./reader/official-video";
 import { ReadingEntry } from "./ReadingEntry";
 
 export function LibraryPage({
@@ -195,12 +193,7 @@ export function LibraryPage({
         <ReadingEntry
           key={selected.entry.id}
           article={selected}
-          whiteboard={
-            whiteboard ??
-            (selected.entry.kind === "video" &&
-              !!readSavedVideo(selected.metadata, selected.entry.canonicalUrl) &&
-              !!officialVideoEmbed(selected.entry.canonicalUrl))
-          }
+          whiteboard={whiteboard === true}
           onWhiteboard={(open) => onRead(selected.entry.id, open)}
           refreshNotice={refreshNotice}
           folders={index.articleFolders.get(selected.entry.id) ?? []}

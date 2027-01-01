@@ -1,10 +1,38 @@
+import type { TemplateId } from "./blocks";
+import type { CardSize } from "./document";
 import { Graph, layout } from "@dagrejs/dagre";
 import type { StudyCard } from "./materials";
 import type { Point } from "./document";
 
-export const CARD_WIDTH = 264;
-export const CHAPTER_WIDTH = 212;
-export const VIDEO_OFFSET = CARD_WIDTH + 36;
+export const CARD_WIDTH = 320;
+export const CHAPTER_WIDTH = 248;
+export const VIDEO_WIDTH = 720;
+export const VIDEO_OFFSET = VIDEO_WIDTH + 48;
+
+export function cardSize(card: StudyCard): CardSize {
+  switch (card.kind) {
+    case "video":
+      return { width: VIDEO_WIDTH, height: 405 };
+    case "chapter":
+      return { width: CHAPTER_WIDTH, height: 136 };
+    case "frame":
+      return { width: CARD_WIDTH, height: card.imageUrl ? 348 : 248 };
+    case "word":
+      return { width: CARD_WIDTH, height: 258 };
+    case "answer":
+      return { width: 360, height: 320 };
+    default:
+      return { width: CARD_WIDTH, height: 260 };
+  }
+}
+
+export function templateSize(template: TemplateId): CardSize {
+  if (template === "knowledge") return { width: 450, height: 240 };
+  if (template === "ai") return { width: 340, height: 310 };
+  if (template === "quote") return { width: 340, height: 310 };
+  if (template === "frame") return { width: CARD_WIDTH, height: 420 };
+  return { width: CARD_WIDTH, height: 260 };
+}
 
 export function initialLayout(cards: StudyCard[]) {
   const chapters = cards.filter((card) => card.kind === "chapter");

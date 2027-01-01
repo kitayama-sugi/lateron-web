@@ -6,46 +6,92 @@ import {
   useState,
 } from "react";
 import { readLocalValue, writeLocalValue } from "../storage";
-import { decodeDocument, type BoardDocument } from "./document";
+import { decodeDocument, emptyDocument, type BoardDocument } from "./document";
 
-export function useBoardDocument(key: string | null) {
-  const [doc, setDoc] = useState(() =>
-    decodeDocument(key ? readLocalValue(key).value : null),
-  );
+interface BoardSnapshot {
+  doc: BoardDocument;
+  serialized: string | null;
+}
+const empty = emptyDocument();
+
+/** Own writes retain content identity; only a genuinely newer snapshot is decoded. */
+export function readBoardSnapshot(
+  current: BoardSnapshot,
+  serialized: string | null,
+  initial: BoardDocument = empty,
+): BoardSnapshot {
+  if (current.serialized === serialized) return current;
+  return {
+    doc: serialized === null ? initial : decodeDocument(serialized),
+    serialized,
+  };
+}
+
+export function useBoardDocument(
+  key: string | null,
+  initial: BoardDocument = empty,
+) {
+  const [loaded] = useState<BoardSnapshot>(() => {
+    const serialized = key ? readLocalValue(key).value : null;
+    return {
+      doc: serialized === null ? initial : decodeDocument(serialized),
+      serialized,
+    };
+  });
+  const [doc, setDoc] = useState(loaded.doc);
   const [saved, setSaved] = useState(true);
-  const current = useRef(doc);
+  const current = useRef(loaded);
   const currentKey = useRef(key);
+  const seed = useRef(initial);
+  seed.current = initial;
   const unsaved = useRef(false);
 
   // A verified account can become available just after its library has loaded.
   useLayoutEffect(() => {
     if (currentKey.current === key) return;
-    const stored = decodeDocument(key ? readLocalValue(key).value : null);
+    let serialized = key ? readLocalValue(key).value : null;
+    let stored = serialized === null ? initial : decodeDocument(serialized);
     if (!currentKey.current && key && unsaved.current) {
-      stored.entries = { ...stored.entries, ...current.current.entries };
-      stored.links = [...stored.links, ...current.current.links];
-      stored.viewport = current.current.viewport ?? stored.viewport;
-      unsaved.current = !writeLocalValue(key, JSON.stringify(stored));
+      stored = {
+        ...stored,
+        entries: { ...stored.entries, ...current.current.doc.entries },
+        links: [...stored.links, ...current.current.doc.links],
+        viewport: current.current.doc.viewport ?? stored.viewport,
+        timeline: current.current.doc.timeline ?? stored.timeline,
+      };
+      const next = JSON.stringify(stored);
+      unsaved.current = !writeLocalValue(key, next);
+      if (!unsaved.current) serialized = next;
     } else {
       unsaved.current = false;
     }
     currentKey.current = key;
-    current.current = stored;
+    current.current = { doc: stored, serialized };
     setDoc(stored);
     setSaved(!unsaved.current);
-  }, [key]);
+  }, [key, initial]);
 
   const update = useCallback(
     (change: (value: BoardDocument) => BoardDocument) => {
       let base = current.current;
       if (key && !unsaved.current) {
         const latest = readLocalValue(key);
-        if (latest.ok) base = decodeDocument(latest.value);
+        if (latest.ok)
+          base = readBoardSnapshot(base, latest.value, seed.current);
       }
-      const next = change(base);
-      current.current = next;
+      const next = change(base.doc);
+      if (next === base.doc && !unsaved.current) {
+        current.current = base;
+        setDoc(base.doc);
+        return;
+      }
+      const serialized = JSON.stringify(next);
+      const ok = Boolean(key && writeLocalValue(key, serialized));
+      current.current = {
+        doc: next,
+        serialized: ok ? serialized : base.serialized,
+      };
       setDoc(next);
-      const ok = Boolean(key && writeLocalValue(key, JSON.stringify(next)));
       unsaved.current = !ok;
       setSaved(ok);
     },
@@ -54,16 +100,23 @@ export function useBoardDocument(key: string | null) {
 
   useEffect(() => {
     function sync(event: StorageEvent) {
-      if (
-        !key ||
-        event.storageArea !== window.localStorage ||
-        (event.key !== key && event.key !== null) ||
-        unsaved.current
-      )
+      if (!key || (event.key !== key && event.key !== null) || unsaved.current)
         return;
-      const latest = decodeDocument(readLocalValue(key).value);
+      try {
+        if (event.storageArea !== window.localStorage) return;
+      } catch {
+        return;
+      }
+      const stored = readLocalValue(key);
+      if (!stored.ok) return;
+      const latest = readBoardSnapshot(
+        current.current,
+        stored.value,
+        seed.current,
+      );
+      if (latest === current.current) return;
       current.current = latest;
-      setDoc(latest);
+      setDoc(latest.doc);
     }
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);

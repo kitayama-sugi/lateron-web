@@ -1,4 +1,4 @@
-import { isStudySource, readSavedVideo } from "../saved-video";
+import { isStudySource, readSavedVideo, type SavedVideo } from "../saved-video";
 import {
   readReaderSubtitles,
   withoutSavedTranscript,
@@ -77,6 +77,7 @@ export interface ReaderEmbedSource {
 }
 
 export interface ReaderMediaIndex {
+  savedVideo?: SavedVideo;
   officialPlayback?: boolean;
   subtitles?: ReaderSubtitle[];
   playlist?: ReaderPlaylist;
@@ -810,6 +811,7 @@ export function createReaderMediaIndex(
   }
 
   return {
+    savedVideo: video,
     officialPlayback,
     subtitles,
     platformId,

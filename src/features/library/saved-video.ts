@@ -1,4 +1,4 @@
-interface SavedVideo {
+export interface SavedVideo {
   version: 1;
   platform: "youtube" | "bilibili";
   sourceUrl: string;

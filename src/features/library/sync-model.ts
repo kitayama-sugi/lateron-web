@@ -91,6 +91,16 @@ export interface SyncWriteReceiptDto { changed: boolean }
 export type ArticleMutation =
   | ({ type: "sentencePut" } & LibrarySentence)
   | { type: "sentenceDelete"; id: string }
+  | ({ type: "videoWordPut" } & LibraryVideoWord)
+  | {
+      type: "qaPut";
+      conversation: string;
+      round: string;
+      bodyKey: string;
+      question: string;
+      answer: string;
+      sources: { quote: string }[];
+    }
   | { type: "flag"; field: "is_read" | "is_starred" | "is_archived"; value: boolean }
   | { type: "folder"; folder: string | null }
   | { type: "tag"; tag: string; enabled: boolean }

@@ -91,7 +91,7 @@ export function BoardQuestion({
 
   return (
     <form
-      className="wb-question nodrag nopan nowheel"
+      className="wb-question nodrag nopan"
       onSubmit={(e) => {
         e.preventDefault();
         void ask();

@@ -138,9 +138,14 @@ export interface ReaderProps {
   onChanged?: () => void;
   preview?: {
     picker: ReactNode;
+    studyPlatform?: "youtube" | "bilibili";
     write: WriteReaderEdit;
   };
 }
+
+const StudyReader = lazy(async () => ({
+  default: (await import("./reader/StudyReader")).StudyReader,
+}));
 
 const ReaderAiWorkspace = lazy(async () => ({
   default: (await import("./ReaderAiWorkspace")).ReaderAiWorkspace,
@@ -273,6 +278,8 @@ export function LibraryReader({
       ),
     [article.entry.canonicalUrl, article.entry.coverUrl, article.metadata],
   );
+  const studyVideo = article.entry.kind === "video" && Boolean(mediaIndex.savedVideo || preview?.studyPlatform);
+  const [studyBody, setStudyBody] = useState(false);
   const displayMarkdown = useMemo(
     () => mediaIndex.displayMarkdown(body.markdown),
     [body.markdown, mediaIndex],
@@ -457,6 +464,7 @@ export function LibraryReader({
     layoutKey: appearanceLayoutKey,
     disabled:
       !body.isReady ||
+      (studyVideo && !studyBody) ||
       composer !== null ||
       aiOpen ||
       preferencesOpen ||
@@ -587,8 +595,41 @@ export function LibraryReader({
     [appearance],
   );
 
+  function renderReadingLayout(content: ReactNode) {
+    if (!studyVideo) return content;
+    return (
+      <StudyReader
+        article={article}
+        mediaIndex={mediaIndex}
+        previewPlatform={preview?.studyPlatform}
+        showBody={studyBody}
+        onShowBody={(open) => {
+          clearSelection();
+          setStudyBody(open);
+        }}
+        replay={officialReplay}
+        onReplay={(startMs) => setOfficialReplay((current) => ({
+          sourceUrl: article.entry.canonicalUrl,
+          startMs,
+          revision: (current?.revision ?? 0) + 1,
+        }))}
+        onSaveNote={async (sentence) => {
+          await writeEdit(article.entry.id, { type: "sentencePut", ...sentence });
+          onChanged?.();
+        }}
+        onChanged={onChanged}
+        onOpenAi={preview ? undefined : openAiPanel}
+        onShowImage={(card) => {
+          if (card.imageUrl) openLightbox(card.imageUrl, { alt: card.text });
+        }}
+      >
+        {content}
+      </StudyReader>
+    );
+  }
+
   return (
-    <div className="library-reader" style={readerStyle}>
+    <div className={`library-reader${studyVideo ? " has-study" : ""}`} style={readerStyle}>
       <header className="reader-toolbar">
         <div className="reader-toolbar-left">
           <button
@@ -727,6 +768,7 @@ export function LibraryReader({
       <div className="reader-content-area">
         {/* A failed background refresh must not change the scroll range. */}
         {body.isReady && bodyError}
+        {renderReadingLayout(
         <div
           className="reader-scroll"
           ref={scrollRef}
@@ -816,7 +858,7 @@ export function LibraryReader({
               bodyError
             ) : (
               <>
-                {mediaIndex.officialPlayback && (
+                {mediaIndex.officialPlayback && !studyVideo && (
                   <ReaderMediaSection
                     replay={officialReplay}
                     mediaIndex={mediaIndex}
@@ -833,7 +875,7 @@ export function LibraryReader({
                   mediaIndex={mediaIndex}
                   onOpenLightbox={openLightbox}
                 />
-                {!mediaIndex.officialPlayback && (
+                {!mediaIndex.officialPlayback && !studyVideo && (
                   <ReaderMediaSection
                     replay={officialReplay}
                     mediaIndex={mediaIndex}
@@ -856,7 +898,7 @@ export function LibraryReader({
                 writeEdit={writeEdit}
                 performWrite={performWrite}
                 onReplay={
-                  mediaIndex.officialPlayback
+                  mediaIndex.officialPlayback || studyVideo
                     ? (sentence) =>
                         setOfficialReplay((current) => ({
                           sourceUrl: sentence.sourceUrl,
@@ -948,8 +990,10 @@ export function LibraryReader({
               />
             )}
         </div>
+        )}
         <nav
           className={`reader-mobile-dock ${
+            (!studyVideo || studyBody) &&
             !selection &&
             !panel &&
             (mobileDockVisible ||
@@ -1061,9 +1105,11 @@ export function LibraryReader({
               onClose={() => setPanel(null)}
               onCopyLink={() => void copyOriginalUrl()}
               onLocate={(index) => {
-                contentRef.current
-                  ?.querySelector(`[data-reader-block="${index}"]`)
-                  ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                if (studyVideo) setStudyBody(true);
+                requestAnimationFrame(() => {
+                  contentRef.current?.querySelector(`[data-reader-block="${index}"]`)
+                    ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                });
                 if (
                   typeof window !== "undefined" &&
                   window.innerWidth <= 1024

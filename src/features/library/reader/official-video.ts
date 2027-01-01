@@ -2,6 +2,8 @@ export interface OfficialVideoEmbed {
   platform: "youtube" | "bilibili";
   embedUrl: string;
   sourceUrl: string;
+  /** Present for a specific YouTube video, absent for a playlist-only embed. */
+  videoId?: string;
 }
 
 export function officialVideoEmbed(
@@ -55,6 +57,7 @@ export function officialVideoEmbed(
       platform: "youtube",
       embedUrl: embed.href,
       sourceUrl: source.href,
+      videoId: validId ? id : undefined,
     };
   }
   if (
@@ -107,4 +110,124 @@ export function officialReplayUrl(embed: OfficialVideoEmbed, startMs: number) {
     url.searchParams.set("autoplay", "1");
   }
   return url.href;
+}
+
+export type YouTubeClockListener = (
+  videoId: string | undefined,
+  timeMs: number | null,
+) => void;
+
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Subscribe to the official iframe's messages without reading its document. */
+export function listenToYouTubeClock(
+  frame: HTMLIFrameElement,
+  embed: OfficialVideoEmbed,
+  report: YouTubeClockListener,
+) {
+  const view = frame.ownerDocument.defaultView;
+  if (!view || embed.platform !== "youtube") return;
+  const url = new URL(embed.embedUrl);
+  if (url.origin !== "https://www.youtube.com") return;
+  const playlist = url.searchParams.has("list");
+  let videoId: string | undefined;
+  let playlistIndex: number | undefined;
+  let retry: number | undefined;
+
+  function post(message: Record<string, unknown>) {
+    frame.contentWindow?.postMessage(
+      JSON.stringify({ ...message, id: frame.id, channel: "widget" }),
+      url.origin,
+    );
+  }
+
+  const start = () => {
+    view.clearTimeout(retry);
+    videoId = playlist ? undefined : embed.videoId;
+    playlistIndex = undefined;
+    report(videoId, null);
+    // YouTube may install its message handler after the iframe load event.
+    let attempts = 0;
+    const listen = () => {
+      post({ event: "listening" });
+      if (++attempts < 20) retry = view.setTimeout(listen, 250);
+    };
+    listen();
+  };
+
+  const changingVideo = (state: unknown) => state === -1 || state === 5 ||
+    (state === 0 && (playlist || playlistIndex !== undefined));
+
+  const receive = (event: MessageEvent) => {
+    if (
+      event.origin !== url.origin || !event.source ||
+      event.source !== frame.contentWindow
+    ) return;
+    let message: unknown = event.data;
+    if (typeof message === "string") {
+      try {
+        message = JSON.parse(message);
+      } catch {
+        return;
+      }
+    }
+    if (!record(message)) return;
+    if (message.event === "onReady") {
+      view.clearTimeout(retry);
+      for (const name of ["onStateChange", "onError"])
+        post({ event: "command", func: "addEventListener", args: [name] });
+      return;
+    }
+    const info = message.info;
+    if (
+      message.event === "onError" ||
+      (message.event === "onStateChange" && changingVideo(info))
+    ) {
+      videoId = undefined;
+      report(undefined, null);
+      return;
+    }
+    if (
+      (message.event !== "infoDelivery" && message.event !== "initialDelivery") ||
+      !record(info)
+    ) return;
+    view.clearTimeout(retry);
+    let nextId = videoId;
+    // Time and identity arrive in separate updates. A new playlist item must
+    // identify itself before its subsequent time-only updates can be used.
+    if ((playlist && message.event === "initialDelivery") || changingVideo(info.playerState))
+      nextId = undefined;
+    if (typeof info.playlistIndex === "number" && info.playlistIndex >= 0) {
+      if (info.playlistIndex !== playlistIndex) nextId = undefined;
+      playlistIndex = info.playlistIndex;
+    }
+    if ("videoData" in info || "videoUrl" in info) {
+      const id = record(info.videoData) ? info.videoData.video_id : undefined;
+      nextId = typeof id === "string" && /^[\w-]{11}$/.test(id)
+        ? id
+        : typeof info.videoUrl === "string"
+          ? officialVideoEmbed(info.videoUrl, "youtube")?.videoId
+          : undefined;
+    }
+    if (nextId !== videoId) {
+      videoId = nextId;
+      report(videoId, null);
+    }
+    if ("currentTime" in info) {
+      const seconds = info.currentTime;
+      const ms = typeof seconds === "number" && seconds >= 0 ? Math.round(seconds * 1000) : NaN;
+      report(videoId, videoId && Number.isSafeInteger(ms) ? ms : null);
+    }
+  };
+
+  view.addEventListener("message", receive);
+  frame.addEventListener("load", start);
+  start();
+  return () => {
+    view.clearTimeout(retry);
+    frame.removeEventListener("load", start);
+    view.removeEventListener("message", receive);
+  };
 }

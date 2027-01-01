@@ -1,73 +1,61 @@
-import {
-  Captions,
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
-  Play,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import * as m from "../../../paraglide/messages.js";
 import type { OfficialVideoEmbed } from "../reader/official-video";
 import {
   OfficialVideoFrame,
   type OfficialReplay,
 } from "../reader/ReaderOfficialVideo";
+import type { LocalBoardMedia } from "./context";
 
+/** Nothing is layered over the player: only native/platform playback controls. */
 export function BoardPlayer({
   embed,
-  sourceUrl,
   replay,
-  expanded,
-  onExpand,
-  drawerOpen,
-  onToggleDrawer,
+  localMedia,
 }: {
   embed?: OfficialVideoEmbed;
-  sourceUrl: string;
   replay?: OfficialReplay;
-  expanded: boolean;
-  onExpand: () => void;
-  drawerOpen: boolean;
-  onToggleDrawer: () => void;
+  localMedia?: LocalBoardMedia;
 }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const player = video.current;
+    if (!player || !replay || !localMedia) return;
+    const seek = () => {
+      player.currentTime = Math.min(
+        replay.startMs / 1000,
+        Number.isFinite(player.duration)
+          ? player.duration
+          : replay.startMs / 1000,
+      );
+      void player.play().catch(() => {});
+    };
+    if (player.readyState >= 1) seek();
+    else player.addEventListener("loadedmetadata", seek, { once: true });
+    return () => player.removeEventListener("loadedmetadata", seek);
+  }, [replay, localMedia]);
   return (
-    <aside className="wb-player" aria-label={m.wb_player()}>
-      <div className="wb-player-bar">
-        <Play size={14} />
-        <strong>{m.wb_player()}</strong>
-        <button
-          className="wb-text-button"
-          type="button"
-          aria-pressed={drawerOpen}
-          onClick={onToggleDrawer}
-        >
-          <Captions size={16} />
-          {m.reader_media_subtitles()}
-        </button>
-        <button
-          className="wb-icon"
-          type="button"
-          aria-expanded={expanded}
-          aria-label={expanded ? m.wb_collapse() : m.wb_expand()}
-          title={expanded ? m.wb_collapse() : m.wb_expand()}
-          onClick={onExpand}
-        >
-          {expanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-        </button>
-      </div>
-      <div className="wb-player-content" hidden={!expanded}>
-        {embed && <OfficialVideoFrame embed={embed} replay={replay} />}
-        {/^https?:\/\//i.test(sourceUrl) && (
-          <a
-            className="wb-original"
-            href={sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {m.reader_media_open_original()}
-            <ExternalLink size={12} />
-          </a>
-        )}
-      </div>
-    </aside>
+    <div className="wb-player nodrag nopan nowheel" aria-label={m.wb_player()}>
+      {localMedia ? (
+        <video
+          ref={video}
+          src={localMedia.videoUrl}
+          poster={localMedia.posterUrl}
+          controls
+          playsInline
+          preload="metadata"
+          aria-label={m.wb_player()}
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        embed && <OfficialVideoFrame embed={embed} replay={replay} />
+      )}
+      {failed && (
+        <p className="wb-media-error" role="alert">
+          {m.wb_video_failed()}
+        </p>
+      )}
+    </div>
   );
 }

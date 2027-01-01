@@ -136,7 +136,7 @@ test("setting aside a card preserves source notes, edits, geometry, and its link
   let doc = placeCard(emptyDocument(), memo, { x: 100, y: 250 }, false);
   doc = patchCard(doc, memo.id, { ai: true, note: "Compare these" });
   doc = placeCard(doc, source, anchor, true);
-  doc = connectCards(connectCards(doc, source.id, memo.id), source.id, memo.id);
+  doc = connectCards(connectCards(doc, source.id, memo.id, "ai-reference"), source.id, memo.id, "ai-reference");
   expect(doc.links).toHaveLength(1);
   doc = hideCards(doc, [source.id]);
   doc = decodeDocument(JSON.stringify(doc));

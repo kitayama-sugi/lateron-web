@@ -9,6 +9,7 @@ import {
   createPreviewArticle,
   type PreviewExample,
 } from "../features/library/preview/lesson";
+import { createTimelineArticle } from "../features/library/preview/timeline";
 import {
   applyPreviewEdit,
   previewNotesKey,
@@ -23,7 +24,9 @@ type PreviewSearch = { example?: PreviewExample; view?: "whiteboard" };
 export const Route = createFileRoute("/preview")({
   validateSearch: (search: Record<string, unknown>): PreviewSearch => ({
     example:
-      search.example === "bilibili" || search.example === "youtube"
+      search.example === "bilibili" ||
+      search.example === "youtube" ||
+      search.example === "memory" || search.example === "timeline"
         ? search.example
         : undefined,
     view: search.view === "whiteboard" ? "whiteboard" : undefined,
@@ -58,7 +61,9 @@ function PreviewEntry({
     const source = new URL(window.location.href);
     source.search = new URLSearchParams({ example }).toString();
     source.hash = "";
-    return createPreviewArticle(example, source.href);
+    return example === "timeline"
+      ? createTimelineArticle(source.href)
+      : createPreviewArticle(example, source.href);
   });
   const [article, setArticle] = useState(() => readPreviewNotes(base));
   useEffect(() => {
@@ -91,6 +96,7 @@ function PreviewEntry({
       }
       onBack={() => void navigate({ to: "/login", search: {} })}
       preview={{
+        studyPlatform: example === "youtube" || example === "bilibili" ? example : undefined,
         write,
         picker: (
           <select
@@ -102,11 +108,23 @@ function PreviewEntry({
                 to: "/preview",
                 search: {
                   example:
-                    event.target.value === "bilibili" ? "bilibili" : "youtube",
+                    event.target.value === "timeline"
+                      ? "timeline"
+                      : event.target.value === "memory"
+                        ? "memory"
+                      : event.target.value === "bilibili"
+                        ? "bilibili"
+                        : "youtube",
+                  view:
+                    whiteboard || event.target.value === "memory" || event.target.value === "timeline"
+                      ? "whiteboard"
+                      : undefined,
                 },
               })
             }
           >
+            <option value="timeline">{m.preview_timeline_example()}</option>
+            <option value="memory">{m.preview_memory_example()}</option>
             <option value="youtube">{m.preview_youtube_example()}</option>
             <option value="bilibili">{m.preview_bilibili_example()}</option>
           </select>

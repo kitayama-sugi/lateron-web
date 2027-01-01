@@ -1,10 +1,11 @@
 import { matchesAnnotation } from "../selection/marks";
 import { readLocalValue, writeLocalValue } from "../storage";
+import { isSentence } from "../sentences";
 import { isRecord } from "../sync-model";
 import { selectionAnchorKey } from "../reader/domAnchors";
 import { MARK_COLORS, MARK_STYLES } from "../reader/highlightPreferences";
 import type { ReaderEdit } from "../reader/edits";
-import type { LibraryAnnotation, LibraryArticle } from "../types";
+import type { LibraryAnnotation, LibraryArticle, LibrarySentence } from "../types";
 
 const memory = new Map<string, string>();
 
@@ -35,6 +36,13 @@ function isMark(value: unknown): value is LibraryAnnotation {
   );
 }
 
+function isPreviewSentence(value: unknown, sourceUrl: string): value is LibrarySentence {
+  // Preview pages can run over HTTP. Validate their exact source and the same
+  // sentence shape used by sync, keeping the original preview URL for replay.
+  return isRecord(value) && value.sourceUrl === sourceUrl &&
+    isSentence({ ...value, sourceUrl: sourceUrl.replace(/^http:/, "https:") });
+}
+
 export function readPreviewNotes(base: LibraryArticle): LibraryArticle {
   const key = previewNotesKey(base.entry.id);
   const storage = readLocalValue(key);
@@ -46,19 +54,28 @@ export function readPreviewNotes(base: LibraryArticle): LibraryArticle {
       !isRecord(saved) ||
       !Array.isArray(saved.marks) ||
       !saved.marks.every(isMark) ||
-      typeof saved.note !== "string" ||
-      !isRecord(saved.sentenceNotes)
+      typeof saved.note !== "string"
     )
       return base;
-    const sentenceNotes = saved.sentenceNotes;
+    let sentences: LibrarySentence[] | undefined;
+    if (Array.isArray(saved.sentences)) {
+      sentences = saved.sentences.filter((row): row is LibrarySentence =>
+        isPreviewSentence(row, base.entry.canonicalUrl));
+    } else if (isRecord(saved.sentenceNotes)) {
+      // Earlier previews retained the notes of surviving fixture sentence IDs.
+      const notes = saved.sentenceNotes;
+      sentences = base.sentences?.flatMap((row) => {
+        const note = notes[row.id];
+        return typeof note === "string" ? [{ ...row, note }] : [];
+      });
+    } else {
+      return base;
+    }
     return {
       ...base,
       marks: saved.marks,
       note: { body: saved.note, editedAtMicros: 0 },
-      sentences: base.sentences?.flatMap((sentence) => {
-        const note = sentenceNotes[sentence.id];
-        return typeof note === "string" ? [{ ...sentence, note }] : [];
-      }),
+      sentences,
     };
   } catch {
     return base;
@@ -70,9 +87,7 @@ export function savePreviewNotes(article: LibraryArticle) {
   const json = JSON.stringify({
     marks: article.marks,
     note: article.note?.body ?? "",
-    sentenceNotes: Object.fromEntries(
-      (article.sentences ?? []).map((row) => [row.id, row.note]),
-    ),
+    sentences: article.sentences ?? [],
   });
   // Only fall back to memory when browser storage is blocked or full.
   if (writeLocalValue(key, json)) memory.delete(key);
@@ -88,13 +103,23 @@ export function applyPreviewEdit(
       ...article,
       note: { body: edit.text, editedAtMicros: Date.now() * 1000 },
     };
-  if (edit.type === "sentencePut")
+  if (edit.type === "sentencePut") {
+    const { type, ...fields } = edit;
+    const sentences = article.sentences ?? [];
+    const prior = sentences.find((row) => row.id === fields.id);
+    const sentence = {
+      ...fields,
+      kind: fields.kind ?? prior?.kind,
+      trackId: fields.trackId ?? prior?.trackId,
+      onBoard: fields.onBoard ?? prior?.onBoard,
+    };
     return {
       ...article,
-      sentences: article.sentences?.map((row) =>
-        row.id === edit.id ? { ...row, note: edit.note } : row,
-      ),
+      sentences: prior
+        ? sentences.map((row) => row === prior ? sentence : row)
+        : [...sentences, sentence],
     };
+  }
   if (edit.type === "sentenceDelete")
     return {
       ...article,

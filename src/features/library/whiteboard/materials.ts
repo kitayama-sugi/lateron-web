@@ -19,6 +19,7 @@ export interface StudyCard {
   kind: CardKind;
   text: string;
   startMs?: number;
+  endMs?: number;
   durationMs?: number;
   sourceUrl?: string;
   translation?: string;
@@ -27,6 +28,7 @@ export interface StudyCard {
   sentence?: string;
   meaning?: string;
   language?: string;
+  trackId?: string;
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -145,8 +147,10 @@ export function trackCards(
     kind: "frame",
     text: cue.text,
     startMs: Math.round(cue.start * 1000),
+    endMs: cue.duration === undefined ? undefined : Math.round((cue.start + cue.duration) * 1000),
     sourceUrl,
     language: track.language,
+    trackId: track.id,
   }));
 }
 
@@ -160,7 +164,7 @@ export function collectMaterials(
   const isVideo = article.entry.kind === "video";
   const video = isVideo ? readSavedVideo(article.metadata, sourceUrl) : undefined;
   if (isVideo && isStudySource(sourceUrl) && !video) {
-    return { initial: [] as StudyCard[], baseCues: [] as StudyCard[], tracks: [] as ReaderSubtitle[], sourceUrl: "" };
+    return { initial: [] as StudyCard[], frames: [] as StudyCard[], baseCues: [] as StudyCard[], tracks: [] as ReaderSubtitle[], sourceUrl: "" };
   }
   const position = videoPosition(article.position?.positionJson);
   const videoCard: StudyCard | undefined = video && media.officialPlayback
@@ -206,6 +210,8 @@ export function collectMaterials(
       sentence: item.anchor.text,
       translation: item.translation,
       startMs: item.anchor.startMs,
+      endMs: item.anchor.endMs,
+      trackId: item.trackId,
       sourceUrl: item.sourceUrl,
     }));
   const answers = (video ? article.qa ?? [] : [])
@@ -226,6 +232,8 @@ export function collectMaterials(
     translation: s.translation,
     note: s.note,
     startMs: s.startMs,
+    endMs: s.endMs,
+    trackId: s.trackId,
     sourceUrl: s.sourceUrl,
   }));
   const baseCues = combineCues([
@@ -274,7 +282,7 @@ export function collectMaterials(
     if (!cards.has(card.id)) cards.set(card.id, card);
   }
   const initial = [...cards.values()];
-  return { initial, baseCues, tracks, sourceUrl };
+  return { initial, frames, baseCues, tracks, sourceUrl };
 }
 
 export function cardContext(card: StudyCard) {

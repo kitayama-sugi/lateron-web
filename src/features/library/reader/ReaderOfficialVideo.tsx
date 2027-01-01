@@ -1,11 +1,23 @@
-import { episodeResultMatches } from "./episodes";
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import * as m from "../../../paraglide/messages.js";
+import { episodeResultMatches } from "./episodes";
 import type { ReaderMediaIndex } from "./media";
 import {
+  listenToYouTubeClock,
   officialReplayUrl,
   officialVideoEmbed,
   type OfficialVideoEmbed,
+  type YouTubeClockListener,
 } from "./official-video";
 
 export interface OfficialReplay {
@@ -14,20 +26,46 @@ export interface OfficialReplay {
   revision: number;
 }
 
+const subscribeToOrigin = () => () => {};
+const clientOrigin = () => window.location.origin;
+const serverOrigin = () => "";
+
 export function OfficialVideoFrame({
   embed,
   replay,
   className,
+  onClock,
 }: {
   embed: OfficialVideoEmbed;
   replay?: OfficialReplay;
   className?: string;
+  onClock?: YouTubeClockListener;
 }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const id = useId();
+  const origin = useSyncExternalStore(subscribeToOrigin, clientOrigin, serverOrigin);
+  const withClock = embed.platform === "youtube" && !!onClock;
+  const url = new URL(replay ? officialReplayUrl(embed, replay.startMs) : embed.embedUrl);
+  if (withClock) {
+    url.searchParams.set("enablejsapi", "1");
+    if (origin) url.searchParams.set("origin", origin);
+  }
+  const frameKey = `${url.href}:${replay?.revision ?? 0}`;
+  const report = useEffectEvent<YouTubeClockListener>((videoId, timeMs) => {
+    onClock?.(videoId, timeMs);
+  });
+  useLayoutEffect(() => {
+    if (withClock && frame.current)
+      return listenToYouTubeClock(frame.current, embed, report);
+  }, [embed, frameKey, withClock]);
+
   return (
     <iframe
-      key={`${embed.embedUrl}:${replay?.revision ?? 0}`}
+      key={frameKey}
+      id={withClock ? id : undefined}
+      ref={frame}
       className={className}
-      src={replay ? officialReplayUrl(embed, replay.startMs) : embed.embedUrl}
+      src={url.href}
       title={m.reader_official_player()}
       allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
       allowFullScreen
@@ -36,32 +74,88 @@ export function OfficialVideoFrame({
   );
 }
 
+interface Playback {
+  sourceUrl: string;
+  replay?: OfficialReplay;
+  load: number;
+}
+
+interface ClockSample {
+  videoId?: string;
+  timeMs: number | null;
+}
+const emptyClock: ClockSample = { timeMs: null };
+
 export function ReaderOfficialVideo({
   mediaIndex,
   replay,
+  onTime,
+  onSourceChange,
 }: {
   mediaIndex: ReaderMediaIndex;
   replay?: OfficialReplay;
+  onTime?: (timeMs: number | null) => void;
+  onSourceChange?: (sourceUrl: string) => void;
 }) {
-  const playlist = mediaIndex.playlist;
-  const [selectedUrl, setSelectedUrl] = useState(mediaIndex.canonicalUrl);
-  const [playingCue, setPlayingCue] = useState<OfficialReplay>();
-  const sourceUrl = playingCue?.sourceUrl ?? selectedUrl;
+  const { canonicalUrl, officialPlayback, platformId } = mediaIndex;
+  const playlist = officialPlayback ? mediaIndex.playlist : undefined;
+  const [playback, setPlayback] = useState<Playback>({ sourceUrl: canonicalUrl, load: 0 });
+  const [clock, setClock] = useState(emptyClock);
   const frame = useRef<HTMLDivElement>(null);
+  const saved = useMemo(
+    () => officialPlayback ? officialVideoEmbed(canonicalUrl, platformId) : undefined,
+    [canonicalUrl, officialPlayback, platformId],
+  );
+  const embed = useMemo(
+    () => officialPlayback ? officialVideoEmbed(playback.sourceUrl, platformId) : undefined,
+    [officialPlayback, playback.sourceUrl, platformId],
+  );
+
+  const change = useCallback((sourceUrl: string, cue?: OfficialReplay) => {
+    setClock(emptyClock);
+    setPlayback((last) => ({ sourceUrl, replay: cue, load: last.load + 1 }));
+  }, []);
+  const { sourceUrl: cueUrl, startMs, revision } = replay ?? {};
   useEffect(() => {
-    if (
-      !replay ||
-      replay.sourceUrl !== mediaIndex.canonicalUrl ||
-      !officialVideoEmbed(replay.sourceUrl, mediaIndex.platformId)
-    )
-      return;
-    setPlayingCue(replay);
-    frame.current?.scrollIntoView({ block: "nearest" });
-  }, [replay, mediaIndex.canonicalUrl, mediaIndex.platformId]);
-  const embed = officialVideoEmbed(sourceUrl, mediaIndex.platformId);
-  const selected = playlist?.entries.find((entry) => entry.sourceUrl === sourceUrl) ??
-    playlist?.entries.find((entry) => entry.id === playlist.selectedId &&
-      episodeResultMatches(playlist, entry, { sourceUrl, platform: mediaIndex.platformId }));
+    if (!officialPlayback || cueUrl !== canonicalUrl || startMs === undefined ||
+      !Number.isFinite(startMs) || startMs < 0 || revision === undefined) return;
+    change(cueUrl, saved ? { sourceUrl: cueUrl, startMs, revision } : undefined);
+    if (saved) frame.current?.scrollIntoView({ block: "nearest" });
+  }, [canonicalUrl, change, cueUrl, officialPlayback, revision, saved, startMs]);
+
+  // The iframe can advance on its own. Keep the selector and source link in
+  // step with it without reloading the iframe in the middle of playback.
+  const observedId = clock.videoId;
+  const sourceUrl = useMemo(() => {
+    if (!observedId || observedId === embed?.videoId) return playback.sourceUrl;
+    const watchUrl = `https://www.youtube.com/watch?v=${observedId}`;
+    const entry = playlist?.entries.find((entry) =>
+      episodeResultMatches(playlist, entry, { sourceUrl: watchUrl, platform: platformId }),
+    );
+    return entry?.sourceUrl ?? watchUrl;
+  }, [observedId, embed, playback.sourceUrl, playlist, platformId]);
+  const selected = useMemo(() => {
+    if (!playlist) return;
+    const actual = { sourceUrl, platform: platformId };
+    return playlist.entries.find((entry) => entry.sourceUrl === sourceUrl) ??
+      playlist.entries.find((entry) => entry.id === playlist.selectedId &&
+        episodeResultMatches(playlist, entry, actual)) ??
+      playlist.entries.find((entry) => episodeResultMatches(playlist, entry, actual));
+  }, [playlist, platformId, sourceUrl]);
+  const identity = playlist && selected &&
+    episodeResultMatches(playlist, selected, { sourceUrl: canonicalUrl, platform: platformId })
+    ? canonicalUrl : sourceUrl;
+  const timeMs = observedId && observedId === saved?.videoId ? clock.timeMs : null;
+  const reportSource = useEffectEvent((url: string) => onSourceChange?.(url));
+  const reportTime = useEffectEvent((ms: number | null) => onTime?.(ms));
+  useLayoutEffect(() => { reportSource(identity); }, [identity]);
+  useLayoutEffect(() => { reportTime(timeMs); }, [identity, playback, timeMs]);
+  const reportClock: YouTubeClockListener = (videoId, ms) => {
+    const timeMs = videoId && videoId === saved?.videoId ? ms : null;
+    setClock((last) => last.videoId === videoId && last.timeMs === timeMs
+      ? last : { videoId, timeMs });
+  };
+
   const selectedIndex =
     selected && playlist ? playlist.entries.indexOf(selected) : -1;
   const previous = playlist?.entries
@@ -71,10 +165,6 @@ export function ReaderOfficialVideo({
   const next = playlist?.entries
     .slice(selectedIndex + 1)
     .find((entry) => !entry.unavailable);
-  const change = (url: string) => {
-    setSelectedUrl(url);
-    setPlayingCue(undefined);
-  };
   return (
     <figure
       className="reader-media-figure reader-official-video"
@@ -126,24 +216,28 @@ export function ReaderOfficialVideo({
           </button>
         </div>
       )}
-      {embed ? (
+      {embed && (
         <div
           ref={frame}
           className="reader-video-frame"
           style={{ aspectRatio: "16 / 9" }}
         >
           <OfficialVideoFrame
+            key={playback.load}
             embed={embed}
-            replay={playingCue}
+            replay={playback.replay}
+            onClock={onTime || onSourceChange ? reportClock : undefined}
             className="reader-video-iframe"
           />
         </div>
-      ) : null}
+      )}
       <figcaption className="reader-media-caption">
         {m.reader_official_player_notice()}{" "}
-        <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
-          {m.reader_media_open_original()}
-        </a>
+        {/^https?:\/\//i.test(sourceUrl) && (
+          <a href={sourceUrl} target="_blank" rel="noopener noreferrer">
+            {m.reader_media_open_original()}
+          </a>
+        )}
       </figcaption>
     </figure>
   );

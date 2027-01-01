@@ -64,6 +64,7 @@ export function ReadingEntry({
         <Whiteboard
           article={article}
           preview={Boolean(reader.preview)}
+          previewPicker={reader.preview?.picker}
           onBack={() => onWhiteboard(false)}
         />
       ) : (
