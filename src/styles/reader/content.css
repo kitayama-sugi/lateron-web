@@ -80,6 +80,46 @@
   z-index: 1;
   margin: 0 0 1.25em;
 }
+.reader-block-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  align-items: start;
+  gap: 24px;
+}
+.reader-block-thoughts {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  gap: 8px;
+  padding-top: 3px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.reader-block-thoughts blockquote {
+  margin: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--accent);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.reader-block-thoughts p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.reader-block-thoughts cite {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-style: normal;
+}
+.reader-block-row:not(:has(.reader-block-thoughts)) {
+  display: contents;
+}
 .reader-highlight-layer {
   position: absolute;
   inset: 0;
@@ -297,7 +337,8 @@ html:not([data-initial-reader]) .initial-library-loading > .library-reader {
   margin: 6px 0;
   white-space: pre-wrap;
 }
-.reader-sentence-actions, .reader-sentences form {
+.reader-sentence-actions,
+.reader-sentences form {
   display: flex;
   align-items: center;
   flex-wrap: wrap;

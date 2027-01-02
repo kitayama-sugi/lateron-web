@@ -204,7 +204,11 @@ function renderInlineMediaBlock(
 
   if (media.kindHint === "video") {
     const resource = createDirectVideoResource(media.url, media.poster);
-    if (media.sourceUrls && media.sourceUrls.length > 1 && resource.variants[0]) {
+    if (
+      media.sourceUrls &&
+      media.sourceUrls.length > 1 &&
+      resource.variants[0]
+    ) {
       resource.variants[0].backupUrls = media.sourceUrls.filter(
         (url) => url !== media.url,
       );
@@ -298,6 +302,11 @@ export const ReaderMarkdown = memo(function ReaderMarkdown({
         </div>
       )}
       {blocks.map((block, index) => {
+        const blockThoughts = marks.filter(
+          (mark) =>
+            mark.note?.trim() &&
+            mark.anchors.some((anchor) => anchor.block === index),
+        );
         const inlineMedia = renderInlineMediaBlock(
           block.media,
           mediaIndex,
@@ -305,22 +314,47 @@ export const ReaderMarkdown = memo(function ReaderMarkdown({
         );
         if (inlineMedia) {
           return (
-            <div
-              className="reader-block"
-              data-reader-block={index}
-              key={index}
-            >
-              {inlineMedia}
+            <div className="reader-block-row" key={index}>
+              <div className="reader-block" data-reader-block={index}>
+                {inlineMedia}
+              </div>
+              {blockThoughts.length > 0 && (
+                <aside
+                  className="reader-block-thoughts"
+                  aria-label="Notes for this passage"
+                >
+                  {blockThoughts.map((mark) => (
+                    <blockquote key={mark.id}>
+                      <p>{mark.note}</p>
+                      <cite>{mark.quote}</cite>
+                    </blockquote>
+                  ))}
+                </aside>
+              )}
             </div>
           );
         }
         return (
-          <div
-            className="reader-block"
-            data-reader-block={index}
-            key={index}
-            dangerouslySetInnerHTML={{ __html: block.html }}
-          />
+          <div className="reader-block-row" key={index}>
+            <div
+              className="reader-block"
+              data-reader-block={index}
+              dangerouslySetInnerHTML={{ __html: block.html }}
+            />
+            {blockThoughts.length > 0 && (
+              <aside
+                className="reader-block-thoughts"
+                aria-label="Notes for this passage"
+              >
+                {blockThoughts.map((mark) => (
+                  <blockquote key={mark.id}>
+                    <p>{mark.note}</p>
+                    <cite>{mark.quote}</cite>
+                  </blockquote>
+                ))}
+              </aside>
+            )}
+          </div>
         );
       })}
       {highlightOverlays.length > 0 && (

@@ -6,7 +6,10 @@ import {
   type SyntheticEvent,
 } from "react";
 import * as m from "../../../paraglide/messages.js";
-import { ReaderOfficialVideo, type OfficialReplay } from "./ReaderOfficialVideo";
+import {
+  ReaderOfficialVideo,
+  type OfficialReplay,
+} from "./ReaderOfficialVideo";
 import type { ReaderMediaIndex } from "./media";
 
 export interface StudyPlayerProps {
@@ -39,8 +42,15 @@ export function StudyPlayer({
   const { sourceUrl, startMs, revision } = replay ?? {};
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || videoUrl === undefined || sourceUrl !== canonicalUrl ||
-      startMs === undefined || !Number.isFinite(startMs) || startMs < 0) return;
+    if (
+      !video ||
+      videoUrl === undefined ||
+      sourceUrl !== canonicalUrl ||
+      startMs === undefined ||
+      !Number.isFinite(startMs) ||
+      startMs < 0
+    )
+      return;
     const seconds = startMs / 1000;
     const seek = () => {
       video.currentTime = Number.isFinite(video.duration)
@@ -56,8 +66,14 @@ export function StudyPlayer({
   function reportTime(event: SyntheticEvent<HTMLVideoElement>) {
     const video = event.currentTarget;
     const ms = Math.round(video.currentTime * 1000);
-    onTime(!video.error && video.readyState >= video.HAVE_METADATA &&
-      Number.isSafeInteger(ms) && ms >= 0 ? ms : null);
+    onTime(
+      !video.error &&
+        video.readyState >= video.HAVE_METADATA &&
+        Number.isSafeInteger(ms) &&
+        ms >= 0
+        ? ms
+        : null,
+    );
   }
 
   return (
@@ -71,7 +87,7 @@ export function StudyPlayer({
           controls
           playsInline
           preload="metadata"
-          aria-label={m.wb_player()}
+          aria-label={m.study_player()}
           onLoadedMetadata={reportTime}
           onTimeUpdate={reportTime}
           onSeeking={reportTime}
@@ -84,6 +100,7 @@ export function StudyPlayer({
           key={canonicalUrl}
           mediaIndex={mediaIndex}
           replay={replay}
+          scrollOnReplay={false}
           onTime={onTime}
           onSourceChange={onSourceChange}
         />

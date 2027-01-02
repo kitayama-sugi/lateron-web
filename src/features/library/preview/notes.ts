@@ -111,7 +111,6 @@ export function applyPreviewEdit(
       ...fields,
       kind: fields.kind ?? prior?.kind,
       trackId: fields.trackId ?? prior?.trackId,
-      onBoard: fields.onBoard ?? prior?.onBoard,
     };
     return {
       ...article,

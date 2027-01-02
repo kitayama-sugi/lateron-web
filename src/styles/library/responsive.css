@@ -104,6 +104,13 @@
     width: min(100% - 40px, var(--reader-width, 680px));
     padding: 40px 0 112px;
   }
+  .reader-block-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .reader-block-thoughts {
+    margin: 0 0 18px 10px;
+  }
   .reader-panel-backdrop {
     display: block;
     position: fixed;

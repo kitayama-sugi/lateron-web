@@ -1,0 +1,56 @@
+.study-player-dock {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.study-player-dock[data-floating="true"] {
+  position: fixed;
+  z-index: 16;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  width: min(360px, calc(100vw - 32px));
+  border-radius: 10px;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 22%);
+}
+.study-player-dock[data-floating="true"] .reader-episode-controls,
+.study-player-dock[data-floating="true"] .reader-media-caption {
+  display: none;
+}
+.study-page .study-player-dock[data-floating="true"] :is(video, iframe) {
+  border-radius: 10px;
+  box-shadow: none;
+}
+.study-player-dock-actions {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 5px;
+}
+.study-player-dock-actions button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: white;
+  background: rgb(15 18 23 / 65%);
+  cursor: pointer;
+}
+.study-player-dock-actions button:hover {
+  background: rgb(15 18 23 / 90%);
+}
+.study-player-dock-actions button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .study-player-dock[data-floating="true"] {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: min(240px, calc(100vw - 24px));
+  }
+}

@@ -4,7 +4,7 @@ import { errorMessage } from "../../../lib/api";
 import * as m from "../../../paraglide/messages.js";
 import { generateUuid } from "../api";
 import { useModalFocus } from "../useModalFocus";
-import { clockTime, type StudyCard } from "../whiteboard/materials";
+import { clockTime, type StudyCard } from "./study-materials";
 import { canCapturePlayer, capturePlayer, uploadedFrame } from "./study-frame";
 
 export type StudyDraft =
@@ -82,8 +82,8 @@ export function StudyRecordDialog({
     draft.kind === "word"
       ? m.study_save_word()
       : draft.kind === "frame"
-        ? m.wb_frame()
-        : m.wb_timestamp();
+        ? m.study_frame()
+        : m.study_timestamp();
   const ms = parseStudyTime(time);
   async function run(action: () => Promise<void>, fallback?: string) {
     if (busy) return;
@@ -142,7 +142,7 @@ export function StudyRecordDialog({
               <small>{time}</small> {draft.cue.text}
             </p>
             <label>
-              {m.wb_word()}
+              {m.study_word()}
               <input
                 data-initial-focus
                 type="text"
@@ -191,7 +191,7 @@ export function StudyRecordDialog({
         )}
         {draft.kind === "frame" && (
           <div className="study-frame-input">
-            {image && <img src={image} alt={m.wb_frame()} />}
+            {image && <img src={image} alt={m.study_frame()} />}
             {player && canCapturePlayer() && !image && (
               <button
                 type="button"

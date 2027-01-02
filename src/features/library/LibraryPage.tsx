@@ -33,13 +33,11 @@ import { ReadingEntry } from "./ReadingEntry";
 export function LibraryPage({
   token,
   read,
-  whiteboard,
   onRead,
 }: {
   token: string | null;
   read?: string;
-  whiteboard?: boolean;
-  onRead: (id: string | undefined, whiteboard?: boolean) => void;
+  onRead: (id: string | undefined) => void;
 }) {
   const { email, planIsPaid, planLabel, planExpiresAt, logout } =
     useLibraryAccount(token);
@@ -193,8 +191,6 @@ export function LibraryPage({
         <ReadingEntry
           key={selected.entry.id}
           article={selected}
-          whiteboard={whiteboard === true}
-          onWhiteboard={(open) => onRead(selected.entry.id, open)}
           refreshNotice={refreshNotice}
           folders={index.articleFolders.get(selected.entry.id) ?? []}
           tags={index.articleTags.get(selected.entry.id) ?? []}

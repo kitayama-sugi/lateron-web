@@ -56,13 +56,11 @@ export interface LibraryVideoWord {
   anchor: { startMs: number; endMs: number; text: string };
   trackId?: string;
   translation?: string;
-  onBoard?: boolean;
 }
 
 export interface LibrarySentence {
   trackId?: string;
   kind?: "quote" | "note";
-  onBoard?: boolean;
   id: string;
   startMs: number;
   endMs: number;

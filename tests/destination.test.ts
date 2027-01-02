@@ -39,24 +39,17 @@ test("登录、注册和密码重置只保留当前任务的目标", () => {
   ).toBe("/extension-authorize");
 });
 
-test("a whiteboard deep link survives sign-in only with a valid library entry", () => {
+test("sign-in preserves only the valid reader entry from a library link", () => {
   const destination = (raw: Record<string, unknown>) =>
     authCompletionDestination(authSearch(raw));
-  expect(destination({ read: "a", view: "whiteboard" })).toEqual({
-    to: "/",
-    search: { read: "a", view: "whiteboard" },
-  });
-  expect(destination({ read: "v", view: "reader" })).toEqual({
-    to: "/",
-    search: { read: "v", view: "reader" },
-  });
-  expect(destination({ view: "whiteboard" })).toEqual({ to: "/", search: {} });
-  expect(destination({ read: "a", view: "anything" })).toEqual({
+  expect(destination({ read: "", view: "reader" })).toEqual({ to: "/", search: {} });
+  expect(destination({ read: "x".repeat(129) })).toEqual({ to: "/", search: {} });
+  expect(destination({ read: "a", view: "reader" })).toEqual({
     to: "/",
     search: { read: "a" },
   });
   expect(
-    destination({ next: "account", read: "a", view: "whiteboard" }),
+    destination({ next: "account", read: "a" }),
   ).toEqual({ to: "/account" });
 });
 

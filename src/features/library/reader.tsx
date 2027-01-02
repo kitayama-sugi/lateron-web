@@ -7,7 +7,6 @@ import {
   Folder,
   Hash,
   PanelRight,
-  Presentation,
   RefreshCw,
   Sparkles,
   Type,
@@ -47,7 +46,10 @@ import {
 import { ReaderPanel } from "./reader/ReaderPanel";
 import { SavedSentences } from "./reader/SavedSentences";
 import { Composer } from "./reader/Composer";
-import { prepareReaderMedia } from "./reader/markdown";
+import {
+  prepareReaderMedia,
+  type ReaderMarkdownBlock,
+} from "./reader/markdown";
 import {
   rangeForAnchor,
   selectedAnchors,
@@ -134,10 +136,8 @@ export interface ReaderProps {
   onOpenPreferences?: (tab?: PreferencesTab) => void;
   onSelectArticle?: (entryId: string) => void;
   onBack: () => void;
-  onOpenWhiteboard: () => void;
   onChanged?: () => void;
   preview?: {
-    picker: ReactNode;
     studyPlatform?: "youtube" | "bilibili";
     write: WriteReaderEdit;
   };
@@ -155,7 +155,6 @@ export function LibraryReader({
   article,
   body,
   preview,
-  onOpenWhiteboard,
   refreshNotice,
   folders = [],
   tags = [],
@@ -278,8 +277,9 @@ export function LibraryReader({
       ),
     [article.entry.canonicalUrl, article.entry.coverUrl, article.metadata],
   );
-  const studyVideo = article.entry.kind === "video" && Boolean(mediaIndex.savedVideo || preview?.studyPlatform);
-  const [studyBody, setStudyBody] = useState(false);
+  const studyVideo =
+    article.entry.kind === "video" &&
+    Boolean(mediaIndex.savedVideo || preview?.studyPlatform);
   const displayMarkdown = useMemo(
     () => mediaIndex.displayMarkdown(body.markdown),
     [body.markdown, mediaIndex],
@@ -350,7 +350,8 @@ export function LibraryReader({
   } = useReadingProgress({
     entryId: article.entry.id,
     // The server uses one position slot for both scrolling and video playback.
-    savedProgress: article.entry.kind === "video" ? undefined : article.position?.progress,
+    savedProgress:
+      article.entry.kind === "video" ? undefined : article.position?.progress,
     blocks,
     ready: body.isReady,
     sync: !preview && article.entry.kind !== "video",
@@ -464,7 +465,6 @@ export function LibraryReader({
     layoutKey: appearanceLayoutKey,
     disabled:
       !body.isReady ||
-      (studyVideo && !studyBody) ||
       composer !== null ||
       aiOpen ||
       preferencesOpen ||
@@ -595,30 +595,73 @@ export function LibraryReader({
     [appearance],
   );
 
-  function renderReadingLayout(content: ReactNode) {
-    if (!studyVideo) return content;
+  const articleHeader = (summary: ReactNode) => (
+    <header
+      className={`reader-article-header${studyVideo ? " study-article-header" : ""}`}
+    >
+      {(folders.length > 0 || tags.length > 0) && (
+        <div className="reader-taxonomy">
+          {folders.map((item) => (
+            <span
+              key={`rf-${item.id}`}
+              className="library-chip library-chip-folder"
+            >
+              <Folder
+                size={11}
+                style={item.color ? { color: item.color } : undefined}
+                aria-hidden="true"
+              />
+              <span>{item.name}</span>
+            </span>
+          ))}
+          {tags.map((item) => (
+            <span
+              key={`rt-${item.id}`}
+              className="library-chip library-chip-tag"
+            >
+              <Hash
+                size={11}
+                style={item.color ? { color: item.color } : undefined}
+                aria-hidden="true"
+              />
+              <span>{item.name}</span>
+            </span>
+          ))}
+        </div>
+      )}
+      <h1>{article.entry.title || m.library_untitled()}</h1>
+      <div className="reader-byline">
+        <span>{article.entry.author || hostname}</span>
+        {displayDate && <span>{displayDate}</span>}
+        {body.isReady && (
+          <span>{m.reader_minutes({ minutes: String(readingMinutes) })}</span>
+        )}
+      </div>
+      {summary}
+    </header>
+  );
+
+  function renderReadingLayout(
+    content: (visibleBlocks?: readonly ReaderMarkdownBlock[]) => ReactNode,
+  ) {
+    if (!studyVideo) return content();
     return (
       <StudyReader
         article={article}
         mediaIndex={mediaIndex}
         previewPlatform={preview?.studyPlatform}
-        showBody={studyBody}
-        onShowBody={(open) => {
-          clearSelection();
-          setStudyBody(open);
-        }}
+        header={articleHeader}
+        scrollRoot={scrollRef}
+        blocks={blocks}
         replay={officialReplay}
-        onReplay={(startMs) => setOfficialReplay((current) => ({
-          sourceUrl: article.entry.canonicalUrl,
-          startMs,
-          revision: (current?.revision ?? 0) + 1,
-        }))}
-        onSaveNote={async (sentence) => {
-          await writeEdit(article.entry.id, { type: "sentencePut", ...sentence });
-          onChanged?.();
-        }}
+        onReplay={(startMs) =>
+          setOfficialReplay((current) => ({
+            sourceUrl: article.entry.canonicalUrl,
+            startMs,
+            revision: (current?.revision ?? 0) + 1,
+          }))
+        }
         onChanged={onChanged}
-        onOpenAi={preview ? undefined : openAiPanel}
         onShowImage={(card) => {
           if (card.imageUrl) openLightbox(card.imageUrl, { alt: card.text });
         }}
@@ -629,7 +672,10 @@ export function LibraryReader({
   }
 
   return (
-    <div className={`library-reader${studyVideo ? " has-study" : ""}`} style={readerStyle}>
+    <div
+      className={`library-reader${studyVideo ? " has-study" : ""}`}
+      style={readerStyle}
+    >
       <header className="reader-toolbar">
         <div className="reader-toolbar-left">
           <button
@@ -641,7 +687,6 @@ export function LibraryReader({
           >
             <ArrowLeft size={17} aria-hidden="true" />
           </button>
-          {preview?.picker}
           {onSelectArticle && (
             <>
               <button
@@ -698,14 +743,6 @@ export function LibraryReader({
         </div>
 
         <div className="reader-toolbar-actions">
-          <button
-            className="reader-whiteboard-action"
-            type="button"
-            onClick={onOpenWhiteboard}
-          >
-            <Presentation size={16} aria-hidden="true" />
-            {m.reader_whiteboard()}
-          </button>
           <ReaderMenus
             article={article}
             accountActions={!preview}
@@ -768,232 +805,195 @@ export function LibraryReader({
       <div className="reader-content-area">
         {/* A failed background refresh must not change the scroll range. */}
         {body.isReady && bodyError}
-        {renderReadingLayout(
-        <div
-          className="reader-scroll"
-          ref={scrollRef}
-          onClick={(event) => {
-            if (consumeSuppressedClick()) return;
-            if (mobileDockVisible || openMenu || selection) return;
-            const target = event.target as HTMLElement | null;
-            if (
-              target?.closest(
-                "a, button, input, textarea, select, label, [data-reader-selection-ui], [data-reader-media], video, audio, iframe, img",
-              )
-            ) {
-              return;
+        {renderReadingLayout((visibleBlocks) => (
+          <div
+            className={
+              studyVideo ? "reader-scroll study-extra-content" : "reader-scroll"
             }
-            setMobileDockVisible(true);
-          }}
-        >
-          {useFallbackRects &&
-            selectionVisuals &&
-            !composer &&
-            !aiOpen &&
-            (!isSelectionHighlighted || isSelecting) && (
-              <div className="reader-selection-rects" aria-hidden="true">
-                {selectionVisuals.rects.map((rect, index) => (
-                  <span
-                    key={index}
-                    className="reader-selection-rect"
-                    style={{
-                      left: `${rect.left}px`,
-                      top: `${rect.top}px`,
-                      width: `${rect.width}px`,
-                      height: `${rect.height}px`,
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-          <article className="reader-article" ref={contentRef}>
-            <header className="reader-article-header">
-              {(folders.length > 0 || tags.length > 0) && (
-                <div className="reader-taxonomy">
-                  {folders.map((item) => (
+            ref={studyVideo ? undefined : scrollRef}
+            onClick={(event) => {
+              if (consumeSuppressedClick()) return;
+              if (mobileDockVisible || openMenu || selection) return;
+              const target = event.target as HTMLElement | null;
+              if (
+                target?.closest(
+                  "a, button, input, textarea, select, label, [data-reader-selection-ui], [data-reader-media], video, audio, iframe, img",
+                )
+              ) {
+                return;
+              }
+              setMobileDockVisible(true);
+            }}
+          >
+            {useFallbackRects &&
+              selectionVisuals &&
+              !composer &&
+              !aiOpen &&
+              (!isSelectionHighlighted || isSelecting) && (
+                <div className="reader-selection-rects" aria-hidden="true">
+                  {selectionVisuals.rects.map((rect, index) => (
                     <span
-                      key={`rf-${item.id}`}
-                      className="library-chip library-chip-folder"
-                    >
-                      <Folder
-                        size={11}
-                        style={item.color ? { color: item.color } : undefined}
-                        aria-hidden="true"
-                      />
-                      <span>{item.name}</span>
-                    </span>
-                  ))}
-                  {tags.map((item) => (
-                    <span
-                      key={`rt-${item.id}`}
-                      className="library-chip library-chip-tag"
-                    >
-                      <Hash
-                        size={11}
-                        style={item.color ? { color: item.color } : undefined}
-                        aria-hidden="true"
-                      />
-                      <span>{item.name}</span>
-                    </span>
+                      key={index}
+                      className="reader-selection-rect"
+                      style={{
+                        left: `${rect.left}px`,
+                        top: `${rect.top}px`,
+                        width: `${rect.width}px`,
+                        height: `${rect.height}px`,
+                      }}
+                    />
                   ))}
                 </div>
               )}
-              <h1>{article.entry.title || m.library_untitled()}</h1>
-              <div className="reader-byline">
-                <span>{article.entry.author || hostname}</span>
-                {displayDate && <span>{displayDate}</span>}
-                {body.isReady && (
-                  <span>
-                    {m.reader_minutes({ minutes: String(readingMinutes) })}
-                  </span>
+            <article className="reader-article" ref={contentRef}>
+              {!studyVideo &&
+                articleHeader(
+                  article.entry.summary && (
+                    <p className="reader-summary">{article.entry.summary}</p>
+                  ),
                 )}
-              </div>
-              {article.entry.summary && (
-                <p className="reader-summary">{article.entry.summary}</p>
-              )}
-            </header>
-            {body.isLoading ? (
-              <ReaderBodySkeleton />
-            ) : !body.isReady && bodyError ? (
-              bodyError
-            ) : (
-              <>
-                {mediaIndex.officialPlayback && !studyVideo && (
-                  <ReaderMediaSection
-                    replay={officialReplay}
+              {body.isLoading ? (
+                <ReaderBodySkeleton />
+              ) : !body.isReady && bodyError ? (
+                bodyError
+              ) : (
+                <>
+                  {mediaIndex.officialPlayback && !studyVideo && (
+                    <ReaderMediaSection
+                      replay={officialReplay}
+                      mediaIndex={mediaIndex}
+                      inlineUrls={inlineMediaUrls}
+                      entryKind={article.entry.kind}
+                    />
+                  )}
+                  <ReaderMarkdown
+                    markdownRef={markdownRef}
+                    blocks={visibleBlocks ?? blocks}
+                    marks={effectiveMarks}
+                    markdown={body.markdown}
+                    layoutKey={highlightLayoutKey}
                     mediaIndex={mediaIndex}
-                    inlineUrls={inlineMediaUrls}
-                    entryKind={article.entry.kind}
-                  />
-                )}
-                <ReaderMarkdown
-                  markdownRef={markdownRef}
-                  blocks={blocks}
-                  marks={effectiveMarks}
-                  markdown={body.markdown}
-                  layoutKey={highlightLayoutKey}
-                  mediaIndex={mediaIndex}
-                  onOpenLightbox={openLightbox}
-                />
-                {!mediaIndex.officialPlayback && !studyVideo && (
-                  <ReaderMediaSection
-                    replay={officialReplay}
-                    mediaIndex={mediaIndex}
-                    inlineUrls={inlineMediaUrls}
-                    hasInlineVideo={blocks.some(
-                      (block) => block.media?.kindHint === "video",
-                    )}
-                    entryKind={article.entry.kind}
                     onOpenLightbox={openLightbox}
                   />
-                )}
-              </>
-            )}
-            {!!article.sentences?.length && (
-              <SavedSentences
-                key={article.entry.id}
-                entry={article.entry.id}
-                sentences={article.sentences}
-                busy={busy}
-                writeEdit={writeEdit}
-                performWrite={performWrite}
-                onReplay={
-                  mediaIndex.officialPlayback || studyVideo
-                    ? (sentence) =>
-                        setOfficialReplay((current) => ({
-                          sourceUrl: sentence.sourceUrl,
-                          startMs: sentence.startMs,
-                          revision: (current?.revision ?? 0) + 1,
-                        }))
-                    : undefined
-                }
-              />
-            )}
-          </article>
-          {selectionVisuals &&
-            !composer &&
-            !aiOpen &&
-            !preferencesOpen &&
-            selection?.source === "gesture" && (
-              <>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  className={`reader-selection-handle is-start ${activeHandle === "start" ? "is-dragging" : ""}`}
-                  data-reader-selection-ui
-                  aria-label="Selection start handle"
-                  style={{
-                    left: `${selectionVisuals.startHandle.x}px`,
-                    top: `${selectionVisuals.startHandle.top}px`,
-                    height: `${selectionVisuals.startHandle.height}px`,
-                  }}
-                  onPointerDown={(event) => handlePointerDown("start", event)}
-                  onContextMenu={(event) => event.preventDefault()}
-                >
-                  <span
-                    className="reader-selection-handle-bar"
-                    aria-hidden="true"
-                  />
-                  <span
-                    className="reader-selection-handle-knob"
-                    aria-hidden="true"
-                  />
-                </button>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  className={`reader-selection-handle is-end ${activeHandle === "end" ? "is-dragging" : ""}`}
-                  data-reader-selection-ui
-                  aria-label="Selection end handle"
-                  style={{
-                    left: `${selectionVisuals.endHandle.x}px`,
-                    top: `${selectionVisuals.endHandle.top}px`,
-                    height: `${selectionVisuals.endHandle.height}px`,
-                  }}
-                  onPointerDown={(event) => handlePointerDown("end", event)}
-                  onContextMenu={(event) => event.preventDefault()}
-                >
-                  <span
-                    className="reader-selection-handle-bar"
-                    aria-hidden="true"
-                  />
-                  <span
-                    className="reader-selection-handle-knob"
-                    aria-hidden="true"
-                  />
-                </button>
-              </>
-            )}
-          {selection &&
-            !composer &&
-            !aiOpen &&
-            !preferencesOpen &&
-            !isSelecting &&
-            selectionVisuals && (
-              <SelectionActions
-                selectionMenuRef={selectionMenuRef}
-                floatingMenu={floatingMenu}
-                quote={selection.quote}
-                activeThoughtText={activeThoughtText}
-                isSelectionHighlighted={isSelectionHighlighted}
-                activeHighlightColor={activeHighlightColor}
-                activeHighlightStyle={activeHighlightStyle}
-                copiedSelection={copiedSelection}
-                translator={translator}
-                enableAi={!preview}
-                openThoughtComposer={openThoughtComposer}
-                openAiPanel={openAiPanel}
-                onOpenPreferences={onOpenPreferences}
-                copySelectionText={copySelectionText}
-                toggleHighlightSelection={toggleHighlightSelection}
-                updateHighlightAppearance={updateHighlightAppearance}
-              />
-            )}
-        </div>
-        )}
+                  {!mediaIndex.officialPlayback && !studyVideo && (
+                    <ReaderMediaSection
+                      replay={officialReplay}
+                      mediaIndex={mediaIndex}
+                      inlineUrls={inlineMediaUrls}
+                      hasInlineVideo={blocks.some(
+                        (block) => block.media?.kindHint === "video",
+                      )}
+                      entryKind={article.entry.kind}
+                      onOpenLightbox={openLightbox}
+                    />
+                  )}
+                </>
+              )}
+              {!studyVideo && !!article.sentences?.length && (
+                <SavedSentences
+                  key={article.entry.id}
+                  entry={article.entry.id}
+                  sentences={article.sentences}
+                  busy={busy}
+                  writeEdit={writeEdit}
+                  performWrite={performWrite}
+                  onReplay={
+                    mediaIndex.officialPlayback || studyVideo
+                      ? (sentence) =>
+                          setOfficialReplay((current) => ({
+                            sourceUrl: sentence.sourceUrl,
+                            startMs: sentence.startMs,
+                            revision: (current?.revision ?? 0) + 1,
+                          }))
+                      : undefined
+                  }
+                />
+              )}
+            </article>
+            {selectionVisuals &&
+              !composer &&
+              !aiOpen &&
+              !preferencesOpen &&
+              selection?.source === "gesture" && (
+                <>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    className={`reader-selection-handle is-start ${activeHandle === "start" ? "is-dragging" : ""}`}
+                    data-reader-selection-ui
+                    aria-label="Selection start handle"
+                    style={{
+                      left: `${selectionVisuals.startHandle.x}px`,
+                      top: `${selectionVisuals.startHandle.top}px`,
+                      height: `${selectionVisuals.startHandle.height}px`,
+                    }}
+                    onPointerDown={(event) => handlePointerDown("start", event)}
+                    onContextMenu={(event) => event.preventDefault()}
+                  >
+                    <span
+                      className="reader-selection-handle-bar"
+                      aria-hidden="true"
+                    />
+                    <span
+                      className="reader-selection-handle-knob"
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    className={`reader-selection-handle is-end ${activeHandle === "end" ? "is-dragging" : ""}`}
+                    data-reader-selection-ui
+                    aria-label="Selection end handle"
+                    style={{
+                      left: `${selectionVisuals.endHandle.x}px`,
+                      top: `${selectionVisuals.endHandle.top}px`,
+                      height: `${selectionVisuals.endHandle.height}px`,
+                    }}
+                    onPointerDown={(event) => handlePointerDown("end", event)}
+                    onContextMenu={(event) => event.preventDefault()}
+                  >
+                    <span
+                      className="reader-selection-handle-bar"
+                      aria-hidden="true"
+                    />
+                    <span
+                      className="reader-selection-handle-knob"
+                      aria-hidden="true"
+                    />
+                  </button>
+                </>
+              )}
+            {selection &&
+              !composer &&
+              !aiOpen &&
+              !preferencesOpen &&
+              !isSelecting &&
+              selectionVisuals && (
+                <SelectionActions
+                  selectionMenuRef={selectionMenuRef}
+                  floatingMenu={floatingMenu}
+                  quote={selection.quote}
+                  activeThoughtText={activeThoughtText}
+                  isSelectionHighlighted={isSelectionHighlighted}
+                  activeHighlightColor={activeHighlightColor}
+                  activeHighlightStyle={activeHighlightStyle}
+                  copiedSelection={copiedSelection}
+                  translator={translator}
+                  enableAi={!preview}
+                  openThoughtComposer={openThoughtComposer}
+                  openAiPanel={openAiPanel}
+                  onOpenPreferences={onOpenPreferences}
+                  copySelectionText={copySelectionText}
+                  toggleHighlightSelection={toggleHighlightSelection}
+                  updateHighlightAppearance={updateHighlightAppearance}
+                />
+              )}
+          </div>
+        ))}
         <nav
           className={`reader-mobile-dock ${
-            (!studyVideo || studyBody) &&
+            !studyVideo &&
             !selection &&
             !panel &&
             (mobileDockVisible ||
@@ -1105,10 +1105,17 @@ export function LibraryReader({
               onClose={() => setPanel(null)}
               onCopyLink={() => void copyOriginalUrl()}
               onLocate={(index) => {
-                if (studyVideo) setStudyBody(true);
                 requestAnimationFrame(() => {
-                  contentRef.current?.querySelector(`[data-reader-block="${index}"]`)
-                    ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  const target = contentRef.current?.querySelector<HTMLElement>(
+                    `[data-reader-block="${index}"]`,
+                  );
+                  const visible = target?.getBoundingClientRect().height
+                    ? target
+                    : scrollRef.current?.querySelector(".study-transcript");
+                  visible?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center",
+                  });
                 });
                 if (
                   typeof window !== "undefined" &&

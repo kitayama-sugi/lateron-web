@@ -164,8 +164,7 @@ function isVideoWord(value: unknown): value is LibraryVideoWord {
     isId(value.sourceUrl) && isId(text) && isNumber(startMs) && isNumber(endMs) &&
     Number.isSafeInteger(startMs) && Number.isSafeInteger(endMs) && startMs >= 0 && endMs > startMs &&
     (value.trackId === undefined || typeof value.trackId === "string") &&
-    (value.translation === undefined || typeof value.translation === "string") &&
-    (value.onBoard === undefined || typeof value.onBoard === "boolean");
+    (value.translation === undefined || typeof value.translation === "string");
 }
 
 function isArticle(value: unknown): value is SyncArticleDto {
@@ -256,10 +255,10 @@ function normalizeArticle(raw: SyncArticleDto): LibraryArticle {
     content: { entryId: content.entry_id, bodyKey: content.body_key, resultJson: content.result_json },
     ...(note ? { note: { entryId: note.entry_id, body: note.body, editedAtMicros: note.edited_micros } } : {}),
     ...(position ? { position: { entryId: position.entry_id, positionJson: position.position_json, progress: position.progress, updatedAtSeconds: position.updated_at } } : {}),
-    ...(sentences ? { sentences: sentences.map(({ id, startMs, endMs, text, sourceUrl, translation, note, kind, trackId, onBoard }) =>
-      ({ id, startMs, endMs, text, sourceUrl, translation, note, kind, trackId, onBoard })) } : {}),
-    ...(words ? { videoWords: words.map(({ id, sourceUrl, word, meaning, anchor, translation, trackId, onBoard }) =>
-      ({ id, sourceUrl, word, meaning, anchor: { startMs: anchor.startMs, endMs: anchor.endMs, text: anchor.text }, translation, trackId, onBoard })) } : {}),
+    ...(sentences ? { sentences: sentences.map(({ id, startMs, endMs, text, sourceUrl, translation, note, kind, trackId }) =>
+      ({ id, startMs, endMs, text, sourceUrl, translation, note, kind, trackId })) } : {}),
+    ...(words ? { videoWords: words.map(({ id, sourceUrl, word, meaning, anchor, translation, trackId }) =>
+      ({ id, sourceUrl, word, meaning, anchor: { startMs: anchor.startMs, endMs: anchor.endMs, text: anchor.text }, translation, trackId })) } : {}),
     marks: raw.marks.map((mark) => ({
       id: mark.id,
       entryId: mark.entry_id,

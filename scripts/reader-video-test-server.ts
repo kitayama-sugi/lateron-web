@@ -14,8 +14,8 @@ const server = await createServer({ configFile: false, root,
   plugins: [react(), { name: "reader-video-fixtures", configureServer(server) {
     server.middlewares.use(async (req, res, next) => {
       const path = new URL(req.url || "/", "http://127.0.0.1").pathname;
-      if (["/reader-video-test", "/zh/reader-video-test", "/zh/reader-episodes-test", "/zh/whiteboard-test"].includes(path)) {
-        const fixture = path.endsWith("whiteboard-test") ? "whiteboard" : path.endsWith("reader-episodes-test") ? "reader-episodes" : "reader-video";
+      if (["/reader-video-test", "/zh/reader-video-test", "/zh/reader-episodes-test", "/zh/study-player-dock-test"].includes(path)) {
+        const fixture = path.endsWith("study-player-dock-test") ? "study-player-dock" : path.endsWith("reader-episodes-test") ? "reader-episodes" : "reader-video";
         res.setHeader("Content-Type", "text/html");
         res.end(await server.transformIndexHtml(path, `<!doctype html><html lang="zh"><head><style>
           body{margin:0}#root{width:800px}.reader-video-frame{width:800px;height:450px}

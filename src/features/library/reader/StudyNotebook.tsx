@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { BookOpen, NotebookPen, Sparkles, X } from "lucide-react";
 import * as m from "../../../paraglide/messages.js";
-import { clockTime, type StudyCard } from "../whiteboard/materials";
+import { clockTime, type StudyCard } from "./study-materials";
 
 export type StudyTab = "notes" | "words" | "summary";
 
@@ -105,7 +105,7 @@ export function StudyNotebook({
                 type="button"
                 className="study-time"
                 onClick={() => onSeek(item.startMs!)}
-                aria-label={m.wb_play_at({ time: clockTime(item.startMs) })}
+                aria-label={m.study_play_at({ time: clockTime(item.startMs) })}
               >
                 {clockTime(item.startMs)}
               </button>
@@ -120,7 +120,7 @@ export function StudyNotebook({
                   <img
                     src={item.imageUrl}
                     loading="lazy"
-                    alt={m.wb_frame_at({ time: clockTime(item.startMs ?? 0) })}
+                    alt={m.study_frame_at({ time: clockTime(item.startMs ?? 0) })}
                   />
                 </button>
               )}

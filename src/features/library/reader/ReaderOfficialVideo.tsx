@@ -43,9 +43,15 @@ export function OfficialVideoFrame({
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const id = useId();
-  const origin = useSyncExternalStore(subscribeToOrigin, clientOrigin, serverOrigin);
+  const origin = useSyncExternalStore(
+    subscribeToOrigin,
+    clientOrigin,
+    serverOrigin,
+  );
   const withClock = embed.platform === "youtube" && !!onClock;
-  const url = new URL(replay ? officialReplayUrl(embed, replay.startMs) : embed.embedUrl);
+  const url = new URL(
+    replay ? officialReplayUrl(embed, replay.startMs) : embed.embedUrl,
+  );
   if (withClock) {
     url.searchParams.set("enablejsapi", "1");
     if (origin) url.searchParams.set("origin", origin);
@@ -91,23 +97,34 @@ export function ReaderOfficialVideo({
   replay,
   onTime,
   onSourceChange,
+  scrollOnReplay = true,
 }: {
   mediaIndex: ReaderMediaIndex;
   replay?: OfficialReplay;
   onTime?: (timeMs: number | null) => void;
   onSourceChange?: (sourceUrl: string) => void;
+  scrollOnReplay?: boolean;
 }) {
   const { canonicalUrl, officialPlayback, platformId } = mediaIndex;
   const playlist = officialPlayback ? mediaIndex.playlist : undefined;
-  const [playback, setPlayback] = useState<Playback>({ sourceUrl: canonicalUrl, load: 0 });
+  const [playback, setPlayback] = useState<Playback>({
+    sourceUrl: canonicalUrl,
+    load: 0,
+  });
   const [clock, setClock] = useState(emptyClock);
   const frame = useRef<HTMLDivElement>(null);
   const saved = useMemo(
-    () => officialPlayback ? officialVideoEmbed(canonicalUrl, platformId) : undefined,
+    () =>
+      officialPlayback
+        ? officialVideoEmbed(canonicalUrl, platformId)
+        : undefined,
     [canonicalUrl, officialPlayback, platformId],
   );
   const embed = useMemo(
-    () => officialPlayback ? officialVideoEmbed(playback.sourceUrl, platformId) : undefined,
+    () =>
+      officialPlayback
+        ? officialVideoEmbed(playback.sourceUrl, platformId)
+        : undefined,
     [officialPlayback, playback.sourceUrl, platformId],
   );
 
@@ -117,11 +134,31 @@ export function ReaderOfficialVideo({
   }, []);
   const { sourceUrl: cueUrl, startMs, revision } = replay ?? {};
   useEffect(() => {
-    if (!officialPlayback || cueUrl !== canonicalUrl || startMs === undefined ||
-      !Number.isFinite(startMs) || startMs < 0 || revision === undefined) return;
-    change(cueUrl, saved ? { sourceUrl: cueUrl, startMs, revision } : undefined);
-    if (saved) frame.current?.scrollIntoView({ block: "nearest" });
-  }, [canonicalUrl, change, cueUrl, officialPlayback, revision, saved, startMs]);
+    if (
+      !officialPlayback ||
+      cueUrl !== canonicalUrl ||
+      startMs === undefined ||
+      !Number.isFinite(startMs) ||
+      startMs < 0 ||
+      revision === undefined
+    )
+      return;
+    change(
+      cueUrl,
+      saved ? { sourceUrl: cueUrl, startMs, revision } : undefined,
+    );
+    if (saved && scrollOnReplay)
+      frame.current?.scrollIntoView({ block: "nearest" });
+  }, [
+    canonicalUrl,
+    change,
+    cueUrl,
+    officialPlayback,
+    revision,
+    saved,
+    scrollOnReplay,
+    startMs,
+  ]);
 
   // The iframe can advance on its own. Keep the selector and source link in
   // step with it without reloading the iframe in the middle of playback.
@@ -130,30 +167,54 @@ export function ReaderOfficialVideo({
     if (!observedId || observedId === embed?.videoId) return playback.sourceUrl;
     const watchUrl = `https://www.youtube.com/watch?v=${observedId}`;
     const entry = playlist?.entries.find((entry) =>
-      episodeResultMatches(playlist, entry, { sourceUrl: watchUrl, platform: platformId }),
+      episodeResultMatches(playlist, entry, {
+        sourceUrl: watchUrl,
+        platform: platformId,
+      }),
     );
     return entry?.sourceUrl ?? watchUrl;
   }, [observedId, embed, playback.sourceUrl, playlist, platformId]);
   const selected = useMemo(() => {
     if (!playlist) return;
     const actual = { sourceUrl, platform: platformId };
-    return playlist.entries.find((entry) => entry.sourceUrl === sourceUrl) ??
-      playlist.entries.find((entry) => entry.id === playlist.selectedId &&
-        episodeResultMatches(playlist, entry, actual)) ??
-      playlist.entries.find((entry) => episodeResultMatches(playlist, entry, actual));
+    return (
+      playlist.entries.find((entry) => entry.sourceUrl === sourceUrl) ??
+      playlist.entries.find(
+        (entry) =>
+          entry.id === playlist.selectedId &&
+          episodeResultMatches(playlist, entry, actual),
+      ) ??
+      playlist.entries.find((entry) =>
+        episodeResultMatches(playlist, entry, actual),
+      )
+    );
   }, [playlist, platformId, sourceUrl]);
-  const identity = playlist && selected &&
-    episodeResultMatches(playlist, selected, { sourceUrl: canonicalUrl, platform: platformId })
-    ? canonicalUrl : sourceUrl;
-  const timeMs = observedId && observedId === saved?.videoId ? clock.timeMs : null;
+  const identity =
+    playlist &&
+    selected &&
+    episodeResultMatches(playlist, selected, {
+      sourceUrl: canonicalUrl,
+      platform: platformId,
+    })
+      ? canonicalUrl
+      : sourceUrl;
+  const timeMs =
+    observedId && observedId === saved?.videoId ? clock.timeMs : null;
   const reportSource = useEffectEvent((url: string) => onSourceChange?.(url));
   const reportTime = useEffectEvent((ms: number | null) => onTime?.(ms));
-  useLayoutEffect(() => { reportSource(identity); }, [identity]);
-  useLayoutEffect(() => { reportTime(timeMs); }, [identity, playback, timeMs]);
+  useLayoutEffect(() => {
+    reportSource(identity);
+  }, [identity]);
+  useLayoutEffect(() => {
+    reportTime(timeMs);
+  }, [identity, playback, timeMs]);
   const reportClock: YouTubeClockListener = (videoId, ms) => {
     const timeMs = videoId && videoId === saved?.videoId ? ms : null;
-    setClock((last) => last.videoId === videoId && last.timeMs === timeMs
-      ? last : { videoId, timeMs });
+    setClock((last) =>
+      last.videoId === videoId && last.timeMs === timeMs
+        ? last
+        : { videoId, timeMs },
+    );
   };
 
   const selectedIndex =

@@ -1,10 +1,9 @@
-import { createMemoryArticle } from "./memory";
-import type { StudyCard } from "../whiteboard/materials";
+import type { StudyCard } from "../reader/study-materials";
 import * as m from "../../../paraglide/messages.js";
 import { tokenBlocks } from "../reader/markdown";
 import type { LibraryAnnotation, LibraryArticle } from "../types";
 
-export type PreviewExample = "youtube" | "bilibili" | "memory" | "timeline";
+export type PreviewExample = "youtube" | "bilibili";
 export const previewMedia = {
   videoUrl: "/preview/sampling.mp4",
   posterUrl: "/preview/alias.jpg",
@@ -96,6 +95,12 @@ const frames = [
     note: "邻峰间隔 1 秒 · Adjacent crests are one second apart.",
   },
   {
+    id: "period-detail",
+    startMs: 6500,
+    cue: cues[1]!,
+    note: "同一句字幕的另一帧 · Another frame from the same caption.",
+  },
+  {
     id: "samples",
     startMs: 13000,
     cue: cues[3]!,
@@ -137,10 +142,9 @@ const vocabulary = [
 ];
 
 export function createPreviewArticle(
-  example: Exclude<PreviewExample, "timeline">,
+  example: PreviewExample,
   canonicalUrl: string,
 ): LibraryArticle {
-  if (example === "memory") return createMemoryArticle(canonicalUrl);
   const chineseFirst = example === "bilibili";
   const pair = (en: string, zh: string) => (chineseFirst ? [zh, en] : [en, zh]);
   const siteName = chineseFirst ? "Bilibili" : "YouTube";
@@ -226,12 +230,12 @@ export function createPreviewArticle(
 }
 
 // Local sample materials never participate in account sync or video decoding.
-export function previewCards(example: string, sourceUrl: string) {
-  const chaptersForBoard: StudyCard[] = chapters.map(({ startMs, title, titleZh }) => ({
+export function previewCards(example: PreviewExample, sourceUrl: string) {
+  const chapterCards: StudyCard[] = chapters.map(({ startMs, title, titleZh }) => ({
     id: `chapter:${startMs}`, kind: "chapter", startMs, sourceUrl,
     text: (example === "bilibili" ? [titleZh, title] : [title, titleZh]).join(" · "),
   }));
-  const framesForBoard: StudyCard[] = frames.map(({ id, startMs, cue, note }) => ({
+  const frameCards: StudyCard[] = frames.map(({ id, startMs, cue, note }) => ({
     id: `frame:${id}`, kind: "frame", startMs, sourceUrl, note,
     text: cue.text, translation: cue.translation, imageUrl: `/preview/${id}.jpg`,
   }));
@@ -242,5 +246,5 @@ export function previewCards(example: string, sourceUrl: string) {
   const transcript: StudyCard[] = cues.map(cue => ({
     id: `cue:${cue.id}`, kind: "frame", text: cue.text, translation: cue.translation, startMs: cue.startMs, endMs: cue.endMs, trackId: "en", sourceUrl,
   }));
-  return { chapters: chaptersForBoard, frames: framesForBoard, words, cues: transcript };
+  return { chapters: chapterCards, frames: frameCards, words, cues: transcript };
 }

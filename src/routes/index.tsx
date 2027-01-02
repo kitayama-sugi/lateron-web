@@ -34,14 +34,7 @@ function LibraryRoute() {
   const token = useRequiredSession(search, preview);
   const navigate = useNavigate();
   const onRead = useCallback(
-    (id: string | undefined, whiteboard?: boolean) =>
-      void navigate({
-        to: "/",
-        search: {
-          read: id,
-          view: whiteboard === undefined ? undefined : whiteboard ? "whiteboard" : "reader",
-        },
-      }),
+    (id: string | undefined) => void navigate({ to: "/", search: { read: id } }),
     [navigate],
   );
   if (!token && !preview) {
@@ -59,7 +52,6 @@ function LibraryRoute() {
       key={sessionRevision()}
       token={token}
       read={read}
-      whiteboard={search.view ? search.view === "whiteboard" : undefined}
       onRead={onRead}
     />
   );

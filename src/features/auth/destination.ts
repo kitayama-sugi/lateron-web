@@ -6,7 +6,6 @@ export type Checkout = {
 };
 export type LibrarySearch = {
   read?: string;
-  view?: "whiteboard" | "reader";
 };
 export type AuthSearch = Checkout &
   LibrarySearch & {
@@ -23,12 +22,9 @@ export function checkoutSearch(search: Record<string, unknown>): Checkout {
     : { plan: "credits" };
 }
 
-export function librarySearch({
-  read,
-  view,
-}: Record<string, unknown>): LibrarySearch {
+export function librarySearch({ read }: Record<string, unknown>): LibrarySearch {
   if (typeof read !== "string" || !read.length || read.length > 128) return {};
-  return view === "whiteboard" || view === "reader" ? { read, view } : { read };
+  return { read };
 }
 
 // Only forward parameters belonging to one known route, never a supplied URL.
